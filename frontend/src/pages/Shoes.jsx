@@ -27,7 +27,7 @@ const Shoes = () => {
         if (shoes.length > 0) {
             const interval = setInterval(() => {
                 setCurrentIndex((prevIndex) => (prevIndex + 1) % shoes.length);
-            }, 3000);
+            }, 7000);
 
             return () => {
                 clearInterval(interval);

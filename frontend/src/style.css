@@ -1,17 +1,21 @@
+
+.App {
+    width: 100%;
+}
+
 body {
     font-family: sans-serif;
     background-color: #FFEDAC;
     color: #3E2723;
     margin: 0;
     padding: 0;
-    display: flex;
-    justify-content: center;
-    align-items: center;
     min-height: 100vh;
 }
 
+
 .shoes-page {
     text-align: center;
+    width: 100%;
 }
 
 h1 {
@@ -20,10 +24,9 @@ h1 {
 }
 
 .slideshow-container {
-    width: 80vw;
-    max-width: 600px;
+    width: 100%;
     overflow: hidden;
-    border-radius: 15px;
+    border-radius: 0px 0px 0px 15px;
     box-shadow: 0 10px 20px rgba(0,0,0,0.2);
 }
 
