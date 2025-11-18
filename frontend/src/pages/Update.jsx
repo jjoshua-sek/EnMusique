@@ -8,7 +8,7 @@ const Update = ()=>{
         prod_name:"",
         prod_description:"",
         image:"",
-        price:null
+        price:""
     });
 
     const navigate = useNavigate()
