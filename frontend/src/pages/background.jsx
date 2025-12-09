@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
+import guitarImg from '../assets/images/electric_guitar_PNG41.png';
 import './background.css';
 
 const Background = () => {
@@ -64,6 +65,15 @@ const Background = () => {
             <img src={album.imageUrl} alt={album.prod_name || `album cover ${index}`} />
           </button>
         ))}
+      </div>
+
+      <div className="scrolling-text">NEVER TOO MUCH FOR MUSIQUE</div>
+
+      <div className="guitar-hero">
+        <img
+          src={guitarImg}
+          alt="Electric guitar"
+        />
       </div>
 
       {selectedAlbum && (

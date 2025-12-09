@@ -6,7 +6,7 @@
   left: 0;
   z-index: 0;
   overflow: hidden;
-  pointer-events: auto;
+  pointer-events: none; /* let page scroll; re-enable on interactive children */
 }
 
 .scrolling-images {
@@ -16,10 +16,54 @@
   gap: 20px;
   padding: 0 20px;
   box-sizing: border-box;
+  position: fixed;
+  top: 150px;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  pointer-events: auto;
 }
 
 .scrolling-images.paused {
   animation-play-state: paused;
+}
+
+.scrolling-text {
+  position: fixed;
+  top: 420px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffffff;
+  font-family: "Thunder-BlackLC", "Helvetica Neue", Arial, sans-serif;
+  font-size: 4rem;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  z-index: 2;
+  pointer-events: auto;
+  text-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+}
+
+.guitar-hero {
+  width: 100vw;
+  display: flex;
+  justify-content: center;
+  position: fixed;
+  top: 270px;
+  left: 0;
+  right: 0;
+  margin-top: 0;
+  padding: 0 20px 80px;
+  box-sizing: border-box;
+  z-index: 0;
+  pointer-events: auto;
+}
+
+.guitar-hero img {
+  width: 100%;
+  max-width: 1600px;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
 }
 
 .scrolling-image-button {
@@ -32,8 +76,8 @@
 }
 
 .scrolling-image-button img {
-  width: 320px;
-  height: 320px;
+  width: 240px;
+  height: 240px;
   object-fit: cover;
   border-radius: 12px;
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
