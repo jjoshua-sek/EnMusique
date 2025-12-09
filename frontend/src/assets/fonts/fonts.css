@@ -1,0 +1,8 @@
+/* Webfont: Thunder-BlackHC */
+@font-face {
+    font-family: 'ThunderBlack';
+    src: url('./Thunder-BlackLC.woff2') format('woff2');
+    font-style: normal;
+    font-weight: normal;
+    text-rendering: optimizeLegibility;
+}

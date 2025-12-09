@@ -18,7 +18,7 @@ app.get("/", (req, res)=>{
     res.json("hello, this is the backend ")
 })
  
-app.get("/Shoes", (req, res)=>{
+app.get("/Shop", (req, res)=>{
     const q="SELECT * FROM shoes"
     db.query(q,(err, data )=>{
         if(err) return res.json(err)
@@ -26,8 +26,8 @@ app.get("/Shoes", (req, res)=>{
     })
 })
 
-app.post("/Shoes", (req, res) => {
-    console.log("Received POST request for /Shoes");
+app.post("/Shop", (req, res) => {
+    console.log("Received POST request for /Shop");
     console.log("Request body:", req.body);
 
     // Get all current IDs to find the next available one
@@ -67,7 +67,7 @@ app.post("/Shoes", (req, res) => {
     });
 });
 
-app.get("/Shoes/:id", (req, res) => {
+app.get("/Shop/:id", (req, res) => {
     const shoeId = req.params.id;
     const q = "SELECT * FROM shoes WHERE id = ?";
 
@@ -77,7 +77,7 @@ app.get("/Shoes/:id", (req, res) => {
     });
 });
 
-app.put("/Shoes/:id", (req, res)=>{
+app.put("/Shop/:id", (req, res)=>{
     const shoeId = req.params.id;
     const q = "UPDATE shoes SET `prod_name`=?, `prod_description`=?, `image`=?, `price`=? WHERE id = ?";
     const values = [
@@ -89,44 +89,17 @@ app.put("/Shoes/:id", (req, res)=>{
 
     db.query(q, [...values, shoeId], (err, data)=>{
         if(err) return res.json(err);
-        return res.json("Shoe has been updated successfully");
+        return res.json("Item has been updated successfully");
     })
 })
 
-app.delete("/Shoes/:id", (req, res) => {
+app.delete("/Shop/:id", (req, res) => {
     const shoeId = req.params.id;
     const q = "DELETE FROM shoes WHERE id = ?";
 
     db.query(q, [shoeId], (err, data) => {
         if (err) return res.send(err);
-        return res.json("Shoe has been deleted successfully.");
-    });
-});
-
-app.put("/Shoes/:id", (req, res) => {
-    const shoeId = req.params.id;
-    const q = "UPDATE shoes SET `prod_name`= ?, `prod_description`= ?, `image`= ?, `price`= ? WHERE id = ?";
-
-    const values = [
-        req.body.prod_name,
-        req.body.prod_description,
-        req.body.image,
-        req.body.price,
-    ];
-
-    db.query(q, [...values, shoeId], (err, data) => {
-        if (err) return res.send(err);
-        return res.json(data);
-    });
-});
-
-app.get("/Shoes/:id", (req, res) => {
-    const shoeId = req.params.id;
-    const q = "SELECT * FROM shoes WHERE id = ?";
-
-    db.query(q, [shoeId], (err, data) => {
-        if (err) return res.json(err);
-        return res.json(data);
+        return res.json("Item has been deleted successfully.");
     });
 });
 
