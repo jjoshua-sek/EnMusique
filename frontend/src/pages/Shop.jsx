@@ -184,7 +184,7 @@ const Shop = () => {
             
             // Normalize strings for comparison (remove spaces, dots, convert to lowercase)
             const normalizeString = (str) => {
-                return str.toLowerCase().replace(/[\s\.]/g, '');
+                return str.toLowerCase().replace(/[\s.]/g, '');
             };
             
             const normalizedVideoAlbum = normalizeString(currentVideo.album);
