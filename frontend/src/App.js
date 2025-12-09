@@ -14,18 +14,18 @@ import "./style.css"
 
 function App() {
   return (
-    <div className="App">
-      <Navbar />
-      <Background />
-      <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/shop" element={<Shop />} />
-        <Route path="/Add" element={<Add />} />
-        <Route path="/Update/:id" element={<Update />} />
-      </Routes>
-      </BrowserRouter>
-    </div>
+    <BrowserRouter>
+      <div className="App">
+        <Navbar />
+        <Background />
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/shop" element={<Shop />} />
+          <Route path="/Add" element={<Add />} />
+          <Route path="/Update/:id" element={<Update />} />
+        </Routes>
+      </div>
+    </BrowserRouter>
   );
 }
 

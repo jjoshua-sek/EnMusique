@@ -13,7 +13,7 @@ const Shop = () => {
     useEffect(() => {
         const fetchAllProducts = async () => {
             try {
-                const res = await axios.get("http://localhost:8800/Shop");
+                const res = await axios.get("http://localhost:8800/albums");
                 setProducts(res.data);
             } catch (err) {
                 console.log(err);
@@ -24,13 +24,14 @@ const Shop = () => {
 
     const handleDelete = async (id) => {
         const confirmed = window.confirm("Are you sure you want to delete this product?");
-        if (confirmed) {
-            try {
-                await axios.delete(`http://localhost:8800/Shop/${id}`);
-                setProducts(products.filter((product) => product.id !== id));
-            } catch (err) {
-                console.log(err);
-            }
+        if (!confirmed) return;
+
+        try {
+            await axios.delete(`http://localhost:8800/albums/${id}`);
+            setProducts((prev) => prev.filter((product) => product.id !== id));
+        } catch (err) {
+            console.log(err);
+            alert("Failed to delete the album. Please try again.");
         }
     };
 
@@ -39,7 +40,9 @@ const Shop = () => {
             <div className="shop-grid">
                 {products.map((product) => (
                     <div className="shop-item" key={product.id}>
-                        {product.image && <img src={product.image} alt="" />}
+                        {product.image && (
+                            <img src={`http://localhost:8800/albumCovers/${product.image}`} alt="" />
+                        )}
                         <h2>{product.prod_name}</h2>
                         <p>{product.prod_description}</p>
                         <span>{product.price}</span>
