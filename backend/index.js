@@ -247,6 +247,132 @@ app.post("/login", (req, res) => {
     });
 });
 
+// Get user's cart items
+app.get("/cart", (req, res) => {
+    const userId = req.query.userId;
+    
+    if (!userId) {
+        return res.status(400).json({ message: "User ID is required" });
+    }
+
+    const q = `
+        SELECT 
+            c.id,
+            c.quantity,
+            c.price_at_time,
+            a.id as album_id,
+            a.prod_name,
+            a.image,
+            a.price,
+            a.stock
+        FROM cart c
+        JOIN albums a ON c.album_id = a.id
+        WHERE c.user_id = ?
+        ORDER BY c.created_at DESC
+    `;
+
+    db.query(q, [userId], (err, data) => {
+        if (err) {
+            console.error("Database error fetching cart:", err);
+            return res.status(500).json({ message: "Failed to fetch cart", error: err });
+        }
+        return res.json(data);
+    });
+});
+
+// Get cart item count (for quick preview)
+app.get("/cart/count", (req, res) => {
+    const userId = req.query.userId;
+    
+    if (!userId) {
+        return res.json({ count: 0 });
+    }
+
+    const q = "SELECT COUNT(*) as count FROM cart WHERE user_id = ?";
+    db.query(q, [userId], (err, data) => {
+        if (err) {
+            console.error("Database error fetching cart count:", err);
+            return res.json({ count: 0 });
+        }
+        return res.json({ count: data[0].count || 0 });
+    });
+});
+
+// Add item to cart
+app.post("/cart/add", (req, res) => {
+    const { userId, albumId, quantity = 1 } = req.body;
+
+    if (!userId || !albumId) {
+        return res.status(400).json({ message: "User ID and Album ID are required" });
+    }
+
+    // First, get the album price and stock
+    const getAlbumQuery = "SELECT price, stock FROM albums WHERE id = ?";
+    db.query(getAlbumQuery, [albumId], (err, albumData) => {
+        if (err) {
+            console.error("Database error fetching album:", err);
+            return res.status(500).json({ message: "Failed to fetch album", error: err });
+        }
+
+        if (albumData.length === 0) {
+            return res.status(404).json({ message: "Album not found" });
+        }
+
+        const price = albumData[0].price;
+        const availableStock = albumData[0].stock;
+
+        // Check if item already exists in cart
+        const checkQuery = "SELECT id, quantity FROM cart WHERE user_id = ? AND album_id = ?";
+        db.query(checkQuery, [userId, albumId], (err, existingItem) => {
+            if (err) {
+                console.error("Database error checking cart:", err);
+                return res.status(500).json({ message: "Failed to check cart", error: err });
+            }
+
+            let requestedQuantity = quantity;
+            if (existingItem.length > 0) {
+                // If item exists, calculate new total quantity
+                requestedQuantity = existingItem[0].quantity + quantity;
+            }
+
+            // Check if requested quantity exceeds available stock
+            if (requestedQuantity > availableStock) {
+                const availableMessage = existingItem.length > 0 
+                    ? `You already have ${existingItem[0].quantity} in your cart. Only ${availableStock} available in stock.`
+                    : `Only ${availableStock} available in stock.`;
+                return res.status(400).json({ 
+                    message: `Insufficient stock. ${availableMessage}`,
+                    availableStock: availableStock,
+                    requestedQuantity: requestedQuantity
+                });
+            }
+
+            if (existingItem.length > 0) {
+                // Update quantity if item exists
+                const newQuantity = existingItem[0].quantity + quantity;
+                const updateQuery = "UPDATE cart SET quantity = ?, price_at_time = ? WHERE id = ?";
+                db.query(updateQuery, [newQuantity, price, existingItem[0].id], (err, data) => {
+                    if (err) {
+                        console.error("Database error updating cart:", err);
+                        return res.status(500).json({ message: "Failed to update cart", error: err });
+                    }
+                    return res.json({ message: "Cart updated successfully" });
+                });
+            } else {
+                // Insert new item
+                const insertQuery = "INSERT INTO cart (user_id, album_id, quantity, price_at_time) VALUES (?, ?, ?, ?)";
+                db.query(insertQuery, [userId, albumId, quantity, price], (err, data) => {
+                    if (err) {
+                        console.error("Database error adding to cart:", err);
+                        return res.status(500).json({ message: "Failed to add to cart", error: err });
+                    }
+                    return res.json({ message: "Item added to cart successfully" });
+                });
+            }
+        });
+    });
+});
+
 app.listen(8800, ()=>{
     console.log("connected to backend")
 })
