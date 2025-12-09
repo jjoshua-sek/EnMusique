@@ -29,10 +29,6 @@
 }
 
 .scrolling-text {
-  position: fixed;
-  top: 420px;
-  left: 50%;
-  transform: translateX(-50%);
   color: #ffffff;
   font-family: "Thunder-BlackLC", "Helvetica Neue", Arial, sans-serif;
   font-size: 4rem;
@@ -41,6 +37,7 @@
   z-index: 2;
   pointer-events: auto;
   text-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
 }
 
 .guitar-hero {
@@ -131,6 +128,7 @@
   overflow: hidden;
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-size: 1.08rem;
+  pointer-events: auto;
 }
 
 .background-overlay {
@@ -250,5 +248,40 @@
 }
 
 .buy-button:active {
+  transform: translateY(1px);
+}
+
+.shop-now-container {
+  position: fixed;
+  top: 420px;
+  left: 60%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  z-index: 2;
+  pointer-events: auto;
+}
+
+.shop-now-button {
+  background: white;
+  color: #020202;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 1.2rem;
+  font-weight: 700;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.15);
+  transition: background 0.2s ease, transform 0.1s ease;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+
+.shop-now-button:hover {
+  background: #C9C9C9;
+}
+
+.shop-now-button:active {
   transform: translateY(1px);
 }

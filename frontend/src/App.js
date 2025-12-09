@@ -17,9 +17,8 @@ function App() {
     <BrowserRouter>
       <div className="App">
         <Navbar />
-        <Background />
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<><Background /><Home /></>} />
           <Route path="/shop" element={<Shop />} />
           <Route path="/Add" element={<Add />} />
           <Route path="/Update/:id" element={<Update />} />

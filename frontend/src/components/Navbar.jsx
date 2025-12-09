@@ -14,9 +14,9 @@ const Navbar = () => {
                 <input type="text" placeholder="Search..." className="search-input" />
             </div>
             <div className="navbar-right">
-                <Link to="/" className="navbar-link">HOME</Link>
-                <Link to="/shop" className="navbar-link">SHOP</Link>
-                <Link to="/Add" className="navbar-link">ADD ALBUM</Link>
+                <Link to="/shop" className="navbar-link">BROWSE</Link>
+                <Link to="/About" className="navbar-link">ABOUT US</Link>
+                <Link to="/signup" className="navbar-link navbar-signup-btn">SIGN UP</Link>
                 <button className="navbar-burger">
                     <span></span>
                     <span></span>

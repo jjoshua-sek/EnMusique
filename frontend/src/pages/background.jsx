@@ -2,10 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import guitarImg from '../assets/images/electric_guitar_PNG41.png';
 import './background.css';
+import { useNavigate } from 'react-router-dom';
 
 const Background = () => {
   const [albums, setAlbums] = useState([]);
   const [selectedAlbum, setSelectedAlbum] = useState(null);
+  const navigate = useNavigate();
+
 
   useEffect(() => {
     const fetchAlbums = async () => {
@@ -67,7 +70,10 @@ const Background = () => {
         ))}
       </div>
 
-      <div className="scrolling-text">NEVER TOO MUCH FOR MUSIQUE</div>
+      <div className="shop-now-container">
+        <div className="scrolling-text">NEVER TOO <br />MUCH FOR <br />MUSIQUE</div>
+        <button className="shop-now-button" onClick={() => navigate('/shop')}>Shop Now</button>
+      </div>
 
       <div className="guitar-hero">
         <img
