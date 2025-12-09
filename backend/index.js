@@ -90,6 +90,25 @@ app.post("/albums", upload.single('image'), (req, res) => {
     });
 });
 
+app.post("/register", (req, res) => {
+    const q = "INSERT INTO users (`email`, `username`, `password`, `contact_number`, `home_address`) VALUES (?, ?, ?, ?, ?)";
+    const values = [
+        req.body.email,
+        req.body.username,
+        req.body.password,
+        req.body.contactNumber,
+        req.body.homeAddress,
+    ];
+
+    db.query(q, values, (err, data) => {
+        if (err) {
+            console.error("Database error on user registration:", err);
+            return res.status(500).json(err);
+        }
+        return res.status(201).json({ message: "User registered successfully" });
+    });
+});
+
 app.get("/albums/:id", (req, res) => {
     const albumId = req.params.id;
     const q = "SELECT * FROM albums WHERE id = ?";
