@@ -1,49 +1,161 @@
 .signup-container {
     display: flex;
+    flex-direction: column;
     justify-content: center;
     align-items: center;
-    min-height: 80vh;
+    height: calc(100vh - 80px);
+    width: 100%;
     background-color: #171717;
     box-sizing: border-box;
+    padding: 20px;
+    margin: 0;
+    position: relative;
+    overflow: hidden;
 }
 
 .signup-form {
     background: #fff;
-    padding: 40px;
-    border-radius: 8px;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
     width: 100%;
     max-width: 500px;
     text-align: center;
+    margin-bottom: 15px;
+    max-height: 90vh;
+    overflow-y: auto;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
 .signup-form h2 {
-    margin-bottom: 30px;
+    margin-bottom: 8px;
     color: #333;
-    font-size: 2em;
+    font-size: 1.75em;
+    font-weight: 600;
+    font-family: 'ThunderBlack', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+        'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+        sans-serif;
+}
+
+.step-indicator {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    padding: 8px 0;
+}
+
+.step-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: #ddd;
+    transition: all 0.3s ease;
+}
+
+.step-dot.active {
+    background-color: #007bff;
+    width: 16px;
+    height: 16px;
+}
+
+.step-dot.completed {
+    background-color: #28a745;
 }
 
 .form-group {
-    margin-bottom: 20px;
+    margin-bottom: 15px;
     text-align: left;
+}
+
+.form-group:last-child {
+    margin-bottom: 0;
 }
 
 .form-group label {
     display: block;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
+    margin-top: 12px;
     color: #555;
-    font-weight: bold;
+    font-weight: 600;
+    font-size: 0.95em;
+}
+
+.form-group label:first-child {
+    margin-top: 0;
 }
 
 .form-group input[type="email"],
 .form-group input[type="text"],
-.form-group input[type="password"] {
+.form-group input[type="password"],
+.form-group input[type="tel"] {
     width: calc(100% - 20px);
     padding: 12px 10px;
     margin-bottom: 5px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
+    border: 2px solid #ddd;
+    border-radius: 6px;
     font-size: 1em;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.format-hint {
+    color: #666;
+    font-size: 0.85em;
+    margin-top: 2px;
+    margin-bottom: 8px;
+    font-style: italic;
+}
+
+.form-group input[type="email"]:focus,
+.form-group input[type="text"]:focus,
+.form-group input[type="password"]:focus,
+.form-group input[type="tel"]:focus {
+    outline: none;
+    border-color: #007bff;
+    box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+}
+
+.phone-input-container {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 5px;
+}
+
+.country-select {
+    flex-shrink: 0;
+    width: 180px;
+    padding: 12px 8px;
+    border: 2px solid #ddd;
+    border-radius: 6px;
+    font-size: 0.9em;
+    background-color: #fff;
+    cursor: pointer;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.country-select:focus {
+    outline: none;
+    border-color: #007bff;
+    box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+}
+
+.phone-input {
+    flex: 1;
+    width: auto;
+    margin-bottom: 0;
+}
+
+@media (max-width: 600px) {
+    .phone-input-container {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .country-select {
+        width: 100%;
+    }
 }
 
 .form-group input.input-error {
@@ -56,10 +168,17 @@
     margin-top: 5px;
 }
 
+.checking-message {
+    color: #007bff;
+    font-size: 0.85em;
+    margin-top: 5px;
+    font-style: italic;
+}
+
 .form-navigation {
     display: flex;
     justify-content: space-between;
-    margin-top: 30px;
+    margin-top: 20px;
 }
 
 .signup-form button {
@@ -67,14 +186,18 @@
     color: white;
     padding: 12px 25px;
     border: none;
-    border-radius: 4px;
+    border-radius: 6px;
     cursor: pointer;
     font-size: 1.1em;
-    transition: background-color 0.3s ease;
+    font-weight: 500;
+    transition: all 0.3s ease;
     min-width: 100px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-.signup-form button:hover {
+.signup-form button:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
     background-color: #0056b3;
 }
 
@@ -91,20 +214,134 @@
     cursor: not-allowed;
 }
 
+.signup-link-container {
+    position: relative;
+    width: 100%;
+    max-width: 500px;
+    margin-top: 5px;
+    text-align: right;
+    padding-right: 10px;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.signup-link {
+    color: #007bff;
+    text-decoration: none;
+    font-size: 0.95em;
+    transition: color 0.3s ease;
+}
+
+.signup-link:hover {
+    color: #0056b3;
+    text-decoration: underline;
+}
+
+/* Success message styles */
+.signup-form.success-message {
+    text-align: center;
+}
+
+.success-text {
+    color: #28a745;
+    font-size: 1.1em;
+    margin: 20px 0;
+    font-weight: 500;
+}
+
+.login-question {
+    color: #555;
+    font-size: 1em;
+    margin: 20px 0 30px;
+}
+
+.success-buttons {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    margin-top: 20px;
+}
+
+.login-button {
+    background-color: #007bff;
+    color: white;
+    padding: 12px 30px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 1.1em;
+    font-weight: 500;
+    transition: all 0.3s ease;
+    min-width: 120px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.login-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+    background-color: #0056b3;
+}
+
+.stay-button {
+    background-color: #6c757d;
+    color: white;
+    padding: 12px 30px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 1.1em;
+    font-weight: 500;
+    transition: all 0.3s ease;
+    min-width: 120px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.stay-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+    background-color: #5a6268;
+}
+
 /* Responsive adjustments */
 @media (max-width: 600px) {
+    .signup-container {
+        padding: 15px 10px;
+        height: calc(100vh - 80px);
+    }
+
     .signup-form {
-        padding: 20px;
+        padding: 20px 15px;
+        max-height: 85vh;
     }
 
     .signup-form h2 {
-        font-size: 1.5em;
+        font-size: 1.4em;
+        margin-bottom: 6px;
+    }
+
+    .step-indicator {
+        margin-bottom: 15px;
     }
 
     .form-group input[type="email"],
     .form-group input[type="text"],
-    .form-group input[type="password"] {
+    .form-group input[type="password"],
+    .form-group input[type="tel"] {
         width: calc(100% - 16px);
+        padding: 10px 8px;
+    }
+
+    .format-hint {
+        font-size: 0.8em;
+    }
+
+    .phone-input-container {
+        flex-direction: column;
+    }
+
+    .country-select {
+        width: 100%;
         padding: 10px 8px;
     }
 
@@ -112,5 +349,21 @@
         padding: 10px 20px;
         font-size: 1em;
         min-width: 80px;
+    }
+
+    .signup-link-container {
+        padding-right: 5px;
+    }
+
+    .success-buttons {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .login-button,
+    .stay-button {
+        width: 100%;
+        padding: 10px 20px;
+        font-size: 1em;
     }
 }

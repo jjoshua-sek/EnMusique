@@ -55,7 +55,8 @@
 .navbar-link {
     color: white;
     text-decoration: none;
-    font-size: 1.4em;
+    font-size: 0.9em;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
 .navbar-signup-btn {
@@ -64,10 +65,68 @@
     padding: 8px 15px;
     border-radius: 5px;
     transition: background-color 0.3s ease;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
 .navbar-signup-btn:hover {
     background-color: #0056b3; /* Darker blue on hover */
+}
+
+.navbar-login-btn {
+    background-color: #28a745; /* Green */
+    color: white;
+    padding: 8px 15px;
+    border-radius: 5px;
+    transition: background-color 0.3s ease;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    font-size: 0.9em;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.navbar-login-btn:hover {
+    background-color: #218838; /* Darker green on hover */
+}
+
+.navbar-logout-btn {
+    background-color: #dc3545; /* Red */
+    color: white;
+    padding: 8px 15px;
+    border-radius: 5px;
+    transition: background-color 0.3s ease;
+    border: none;
+    cursor: pointer;
+    font-size: 0.9em;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.navbar-logout-btn:hover {
+    background-color: #c82333; /* Darker red on hover */
+}
+
+.navbar-admin-badge {
+    background-color: #ffc107; /* Yellow/Gold */
+    color: #000;
+    padding: 8px 15px;
+    border-radius: 5px;
+    font-weight: bold;
+    font-size: 0.85em;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.navbar-user-name {
+    color: #37C72C; /* Green to match theme */
+    font-weight: 600;
+    padding: 8px 15px;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    border: 2px solid white;
+    border-radius: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1;
 }
 
 .navbar-burger {

@@ -90,20 +90,85 @@ app.post("/albums", upload.single('image'), (req, res) => {
     });
 });
 
+// Check if email exists
+app.get("/check-email", (req, res) => {
+    const email = req.query.email;
+    if (!email) {
+        return res.status(400).json({ exists: false, message: "Email parameter is required" });
+    }
+
+    const q = "SELECT * FROM users WHERE email = ?";
+    db.query(q, [email], (err, data) => {
+        if (err) {
+            console.error("Database error checking email:", err);
+            return res.status(500).json({ exists: false, error: err });
+        }
+        return res.json({ exists: data.length > 0 });
+    });
+});
+
+// Check if username exists
+app.get("/check-username", (req, res) => {
+    const username = req.query.username;
+    if (!username) {
+        return res.status(400).json({ exists: false, message: "Username parameter is required" });
+    }
+
+    const q = "SELECT * FROM users WHERE username = ?";
+    db.query(q, [username], (err, data) => {
+        if (err) {
+            console.error("Database error checking username:", err);
+            return res.status(500).json({ exists: false, error: err });
+        }
+        return res.json({ exists: data.length > 0 });
+    });
+});
+
+// Check if contact number exists
+app.get("/check-contact", (req, res) => {
+    const contactNumber = req.query.contactNumber;
+    if (!contactNumber) {
+        return res.status(400).json({ exists: false, message: "Contact number parameter is required" });
+    }
+
+    const q = "SELECT * FROM users WHERE contact_number = ?";
+    db.query(q, [contactNumber], (err, data) => {
+        if (err) {
+            console.error("Database error checking contact number:", err);
+            return res.status(500).json({ exists: false, error: err });
+        }
+        return res.json({ exists: data.length > 0 });
+    });
+});
+
 app.post("/register", (req, res) => {
-    const q = "INSERT INTO users (`email`, `username`, `password`, `contact_number`, `home_address`) VALUES (?, ?, ?, ?, ?)";
+    // Default role to 'user' if not provided
+    const role = req.body.role || 'user';
+    const q = "INSERT INTO users (`email`, `username`, `password`, `contact_number`, `home_address`, `role`) VALUES (?, ?, ?, ?, ?, ?)";
     const values = [
         req.body.email,
         req.body.username,
         req.body.password,
         req.body.contactNumber,
         req.body.homeAddress,
+        role,
     ];
 
     db.query(q, values, (err, data) => {
         if (err) {
             console.error("Database error on user registration:", err);
-            return res.status(500).json(err);
+            // Check for duplicate entry errors
+            if (err.code === 'ER_DUP_ENTRY') {
+                if (err.sqlMessage.includes('email')) {
+                    return res.status(400).json({ message: "This email is already registered" });
+                } else if (err.sqlMessage.includes('username')) {
+                    return res.status(400).json({ message: "This username is already taken" });
+                } else if (err.sqlMessage.includes('contact_number')) {
+                    return res.status(400).json({ message: "This contact number is already registered" });
+                }
+                return res.status(400).json({ message: "Duplicate entry. Email, username, or contact number already exists" });
+            }
+            return res.status(500).json({ message: "Registration failed", error: err });
         }
         return res.status(201).json({ message: "User registered successfully" });
     });
@@ -144,6 +209,41 @@ app.delete("/albums/:id", (req, res) => {
     db.query(q, [albumId], (err, data) => {
         if (err) return res.send(err);
         return res.json("Item has been deleted successfully.");
+    });
+});
+
+// Login endpoint
+app.post("/login", (req, res) => {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+        return res.status(400).json({ message: "Email and password are required" });
+    }
+
+    const q = "SELECT * FROM users WHERE email = ? AND password = ?";
+    db.query(q, [email, password], (err, data) => {
+        if (err) {
+            console.error("Database error on login:", err);
+            return res.status(500).json({ message: "Login failed", error: err });
+        }
+
+        if (data.length === 0) {
+            return res.status(401).json({ message: "Invalid email or password" });
+        }
+
+        const user = data[0];
+        // Return user info without password
+        return res.status(200).json({
+            message: "Login successful",
+            user: {
+                id: user.id,
+                email: user.email,
+                username: user.username,
+                role: user.role || 'user', // Default to 'user' if role is null
+                contactNumber: user.contact_number,
+                homeAddress: user.home_address
+            }
+        });
     });
 });
 
