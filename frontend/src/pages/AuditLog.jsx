@@ -1,0 +1,278 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import axios from 'axios';
+import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import './AuditLog.css';
+
+const AuditLog = () => {
+    const { user, isAdmin } = useAuth();
+    const navigate = useNavigate();
+    const [logs, setLogs] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [stats, setStats] = useState([]);
+    const [filters, setFilters] = useState({
+        actionType: '',
+        userId: '',
+        startDate: '',
+        endDate: ''
+    });
+    const [page, setPage] = useState(0);
+    const [limit] = useState(50);
+
+    // Redirect if not admin
+    useEffect(() => {
+        if (!isAdmin()) {
+            navigate('/');
+        }
+    }, [isAdmin, navigate]);
+
+    const fetchLogs = useCallback(async () => {
+        try {
+            setLoading(true);
+            const params = new URLSearchParams({
+                limit: limit.toString(),
+                offset: (page * limit).toString(),
+            });
+
+            if (filters.actionType) params.append('actionType', filters.actionType);
+            if (filters.userId) params.append('userId', filters.userId);
+            if (filters.startDate) params.append('startDate', filters.startDate);
+            if (filters.endDate) params.append('endDate', filters.endDate);
+
+            const res = await axios.get(`http://localhost:8800/audit-logs?${params.toString()}`, {
+                headers: {
+                    'user-id': user?.id
+                }
+            });
+            setLogs(res.data);
+        } catch (err) {
+            console.error('Error fetching audit logs:', err);
+            alert(err.response?.data?.message || 'Failed to fetch audit logs');
+        } finally {
+            setLoading(false);
+        }
+    }, [user?.id, filters, page, limit]);
+
+    const fetchStats = useCallback(async () => {
+        try {
+            const res = await axios.get('http://localhost:8800/audit-logs/stats', {
+                headers: {
+                    'user-id': user?.id
+                }
+            });
+            setStats(res.data);
+        } catch (err) {
+            console.error('Error fetching audit stats:', err);
+        }
+    }, [user?.id]);
+
+    useEffect(() => {
+        if (isAdmin()) {
+            fetchLogs();
+            fetchStats();
+        }
+    }, [isAdmin, fetchLogs, fetchStats]);
+
+    const handleFilterChange = (e) => {
+        const { name, value } = e.target;
+        setFilters(prev => ({
+            ...prev,
+            [name]: value
+        }));
+        setPage(0); // Reset to first page when filters change
+    };
+
+    const clearFilters = () => {
+        setFilters({
+            actionType: '',
+            userId: '',
+            startDate: '',
+            endDate: ''
+        });
+        setPage(0);
+    };
+
+    const formatDate = (dateString) => {
+        const date = new Date(dateString);
+        return date.toLocaleString();
+    };
+
+    const getActionTypeLabel = (actionType) => {
+        const labels = {
+            'user_registration': 'User Registration',
+            'user_deletion': 'User Deletion',
+            'role_change': 'Role Change',
+            'admin_created': 'Admin Created',
+            'order_created': 'Order Created',
+            'order_updated': 'Order Updated',
+            'order_cancelled': 'Order Cancelled',
+            'product_added': 'Product Added',
+            'product_updated': 'Product Updated',
+            'product_deleted': 'Product Deleted'
+        };
+        return labels[actionType] || actionType;
+    };
+
+    if (!isAdmin()) {
+        return null;
+    }
+
+    if (loading && logs.length === 0) {
+        return <div className="audit-log-container"><p>Loading audit logs...</p></div>;
+    }
+
+    return (
+        <div className="audit-log-container">
+            <div className="audit-log-header">
+                <h1>Audit Log</h1>
+            </div>
+
+            {stats.length > 0 && (
+                <div className="audit-stats">
+                    <h2>Statistics</h2>
+                    <div className="stats-grid">
+                        {stats.map((stat) => (
+                            <div key={stat.action_type} className="stat-item">
+                                <span className="stat-label">{getActionTypeLabel(stat.action_type)}</span>
+                                <span className="stat-count">{stat.count}</span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            <div className="audit-filters">
+                <h2>Filters</h2>
+                <div className="filters-grid">
+                    <div className="filter-group">
+                        <label>Action Type:</label>
+                        <select
+                            name="actionType"
+                            value={filters.actionType}
+                            onChange={handleFilterChange}
+                        >
+                            <option value="">All</option>
+                            <option value="user_registration">User Registration</option>
+                            <option value="user_deletion">User Deletion</option>
+                            <option value="role_change">Role Change</option>
+                            <option value="admin_created">Admin Created</option>
+                            <option value="order_created">Order Created</option>
+                            <option value="order_updated">Order Updated</option>
+                            <option value="order_cancelled">Order Cancelled</option>
+                            <option value="product_added">Product Added</option>
+                            <option value="product_updated">Product Updated</option>
+                            <option value="product_deleted">Product Deleted</option>
+                        </select>
+                    </div>
+
+                    <div className="filter-group">
+                        <label>User ID:</label>
+                        <input
+                            type="number"
+                            name="userId"
+                            value={filters.userId}
+                            onChange={handleFilterChange}
+                            placeholder="User ID"
+                        />
+                    </div>
+
+                    <div className="filter-group">
+                        <label>Start Date:</label>
+                        <input
+                            type="date"
+                            name="startDate"
+                            value={filters.startDate}
+                            onChange={handleFilterChange}
+                        />
+                    </div>
+
+                    <div className="filter-group">
+                        <label>End Date:</label>
+                        <input
+                            type="date"
+                            name="endDate"
+                            value={filters.endDate}
+                            onChange={handleFilterChange}
+                        />
+                    </div>
+
+                    <div className="filter-group">
+                        <button onClick={clearFilters} className="clear-filters-btn">Clear Filters</button>
+                    </div>
+                </div>
+            </div>
+
+            <div className="audit-logs-table-container">
+                <table className="audit-logs-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Action</th>
+                            <th>User</th>
+                            <th>Target User</th>
+                            <th>Description</th>
+                            <th>IP Address</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {logs.length === 0 ? (
+                            <tr>
+                                <td colSpan="7" className="no-logs">No audit logs found</td>
+                            </tr>
+                        ) : (
+                            logs.map((log) => (
+                                <tr key={log.id}>
+                                    <td>{log.id}</td>
+                                    <td>
+                                        <span className={`action-badge action-${log.action_type}`}>
+                                            {getActionTypeLabel(log.action_type)}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {log.user_email ? (
+                                            <span>{log.user_email}<br /><small>(ID: {log.user_id})</small></span>
+                                        ) : (
+                                            <span>System</span>
+                                        )}
+                                    </td>
+                                    <td>
+                                        {log.target_user_email ? (
+                                            <span>{log.target_user_email}<br /><small>(ID: {log.target_user_id})</small></span>
+                                        ) : (
+                                            <span>-</span>
+                                        )}
+                                    </td>
+                                    <td className="description-cell">{log.description}</td>
+                                    <td>{log.ip_address || '-'}</td>
+                                    <td>{formatDate(log.created_at)}</td>
+                                </tr>
+                            ))
+                        )}
+                    </tbody>
+                </table>
+            </div>
+
+            <div className="pagination">
+                <button
+                    onClick={() => setPage(prev => Math.max(0, prev - 1))}
+                    disabled={page === 0}
+                    className="page-btn"
+                >
+                    Previous
+                </button>
+                <span className="page-info">Page {page + 1}</span>
+                <button
+                    onClick={() => setPage(prev => prev + 1)}
+                    disabled={logs.length < limit}
+                    className="page-btn"
+                >
+                    Next
+                </button>
+            </div>
+        </div>
+    );
+};
+
+export default AuditLog;
+

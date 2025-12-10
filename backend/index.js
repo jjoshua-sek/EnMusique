@@ -34,6 +34,27 @@ app.use(cors())
 // Serve uploaded images from the frontend public folder
 app.use('/albumCovers', express.static(path.join(__dirname, '../frontend/public/albumCovers')));
 
+// Helper function to log audit events
+const logAuditEvent = (actionType, userId, targetUserId, targetId, description, details, req) => {
+    const ipAddress = req.headers['x-forwarded-for'] || req.connection.remoteAddress || req.ip;
+    const userAgent = req.headers['user-agent'] || '';
+    
+    const detailsJson = details ? JSON.stringify(details) : null;
+    
+    const q = "INSERT INTO audit_log (`action_type`, `user_id`, `target_user_id`, `target_id`, `description`, `details`, `ip_address`, `user_agent`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    const values = [actionType, userId, targetUserId, targetId, description, detailsJson, ipAddress, userAgent];
+    
+    db.query(q, values, (err) => {
+        if (err) {
+            // Only log error if table doesn't exist, otherwise it's a real error
+            if (err.code !== 'ER_NO_SUCH_TABLE' && err.code !== '42S02') {
+                console.error("Error logging audit event:", err);
+            }
+            // Silently fail if audit_log table doesn't exist yet
+        }
+    });
+};
+
 app.get("/", (req, res)=>{
     res.json("hello, this is the backend ")
 })
@@ -68,11 +89,12 @@ app.post("/albums", upload.single('image'), (req, res) => {
             newId++;
         }
 
-        const insertQuery = "INSERT INTO albums (`id`, `prod_name`, `prod_description`, `image`, `price`, `songs`, `stock`) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        const insertQuery = "INSERT INTO albums (`id`, `prod_name`, `prod_description`, `genre`, `image`, `price`, `songs`, `stock`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         const values = [
             newId,
             req.body.prod_name,
             req.body.prod_description,
+            req.body.genre || null,
             req.file ? req.file.filename : null, // Use filename from multer
             req.body.price,
             req.body.songs,
@@ -85,6 +107,19 @@ app.post("/albums", upload.single('image'), (req, res) => {
                 return res.status(500).json(err);
             }
             console.log("Database insert successful:", data);
+            
+            // Log product addition
+            const adminUserId = req.headers['user-id'] || req.body.userId;
+            logAuditEvent(
+                'product_added',
+                adminUserId,
+                null,
+                newId,
+                `Product added: ${req.body.prod_name}`,
+                { productName: req.body.prod_name, price: req.body.price, stock: req.body.stock, genre: req.body.genre },
+                req
+            );
+            
             return res.status(201).json({ message: "Successfully executed", insertedId: newId, imagePath: req.file ? `/albumCovers/${req.file.filename}` : null });
         });
     });
@@ -142,8 +177,9 @@ app.get("/check-contact", (req, res) => {
 });
 
 app.post("/register", (req, res) => {
-    // Default role to 'user' if not provided
-    const role = req.body.role || 'user';
+    // Always set role to 'user' for normal registration - admin accounts can only be created through admin interface
+    // Any role field sent in the request body is ignored for security
+    const role = 'user';
     const q = "INSERT INTO users (`email`, `username`, `password`, `contact_number`, `home_address`, `role`) VALUES (?, ?, ?, ?, ?, ?)";
     const values = [
         req.body.email,
@@ -151,7 +187,7 @@ app.post("/register", (req, res) => {
         req.body.password,
         req.body.contactNumber,
         req.body.homeAddress,
-        role,
+        role, // Always 'user' - any role sent in req.body is ignored
     ];
 
     db.query(q, values, (err, data) => {
@@ -170,6 +206,18 @@ app.post("/register", (req, res) => {
             }
             return res.status(500).json({ message: "Registration failed", error: err });
         }
+        
+        // Log user registration
+        logAuditEvent(
+            'user_registration',
+            data.insertId, // The newly created user
+            data.insertId,
+            data.insertId,
+            `New user registered: ${req.body.email} (${req.body.username})`,
+            { email: req.body.email, username: req.body.username },
+            req
+        );
+        
         return res.status(201).json({ message: "User registered successfully" });
     });
 });
@@ -186,10 +234,11 @@ app.get("/albums/:id", (req, res) => {
 
 app.put("/albums/:id", (req, res)=>{
     const albumId = req.params.id;
-    const q = "UPDATE albums SET `prod_name`=?, `prod_description`=?, `image`=?, `price`=?, `songs`=?, `stock`=? WHERE id = ?";
+    const q = "UPDATE albums SET `prod_name`=?, `prod_description`=?, `genre`=?, `image`=?, `price`=?, `songs`=?, `stock`=? WHERE id = ?";
     const values = [
         req.body.prod_name,
         req.body.prod_description,
+        req.body.genre || null,
         req.body.image, // For PUT, image might be a URL or filename if not re-uploading
         req.body.price,
         req.body.songs,
@@ -198,6 +247,19 @@ app.put("/albums/:id", (req, res)=>{
 
     db.query(q, [...values, albumId], (err, data)=>{
         if(err) return res.json(err);
+        
+        // Log product update
+        const adminUserId = req.headers['user-id'] || req.body.userId;
+        logAuditEvent(
+            'product_updated',
+            adminUserId,
+            null,
+            albumId,
+            `Product updated: ${req.body.prod_name}`,
+            { productName: req.body.prod_name, price: req.body.price, stock: req.body.stock, genre: req.body.genre },
+            req
+        );
+        
         return res.json("Item has been updated successfully");
     })
 })
@@ -208,6 +270,19 @@ app.delete("/albums/:id", (req, res) => {
 
     db.query(q, [albumId], (err, data) => {
         if (err) return res.send(err);
+        
+        // Log product deletion
+        const adminUserId = req.headers['user-id'] || req.body.userId;
+        logAuditEvent(
+            'product_deleted',
+            adminUserId,
+            null,
+            albumId,
+            `Product deleted: ID ${albumId}`,
+            { productId: albumId },
+            req
+        );
+        
         return res.json("Item has been deleted successfully.");
     });
 });
@@ -370,6 +445,300 @@ app.post("/cart/add", (req, res) => {
                 });
             }
         });
+    });
+});
+
+// Middleware to check if user is admin
+const checkAdmin = (req, res, next) => {
+    const userId = req.headers['user-id'] || req.body.userId || req.query.userId;
+    
+    if (!userId) {
+        return res.status(401).json({ message: "User ID is required" });
+    }
+
+    const q = "SELECT role FROM users WHERE id = ?";
+    db.query(q, [userId], (err, data) => {
+        if (err) {
+            console.error("Database error checking admin:", err);
+            return res.status(500).json({ message: "Failed to verify admin status", error: err });
+        }
+
+        if (data.length === 0) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        if (data[0].role !== 'admin') {
+            return res.status(403).json({ message: "Access denied. Admin privileges required." });
+        }
+
+        next();
+    });
+};
+
+// Get all users (admin only)
+app.get("/users", checkAdmin, (req, res) => {
+    const q = "SELECT id, email, username, contact_number, home_address, role FROM users ORDER BY id ASC";
+    db.query(q, (err, data) => {
+        if (err) {
+            console.error("Database error fetching users:", err);
+            return res.status(500).json({ message: "Failed to fetch users", error: err });
+        }
+        // Format the response to match frontend expectations
+        const formattedUsers = data.map(user => ({
+            id: user.id,
+            email: user.email,
+            username: user.username,
+            contactNumber: user.contact_number,
+            homeAddress: user.home_address,
+            role: user.role || 'user'
+        }));
+        return res.json(formattedUsers);
+    });
+});
+
+// Create admin account (admin only)
+app.post("/users/admin", checkAdmin, (req, res) => {
+    const { email, username, password, contactNumber, homeAddress } = req.body;
+
+    if (!email || !username || !password) {
+        return res.status(400).json({ message: "Email, username, and password are required" });
+    }
+
+    const q = "INSERT INTO users (`email`, `username`, `password`, `contact_number`, `home_address`, `role`) VALUES (?, ?, ?, ?, ?, 'admin')";
+    const values = [
+        email,
+        username,
+        password,
+        contactNumber || null,
+        homeAddress || null,
+    ];
+
+    db.query(q, values, (err, data) => {
+        if (err) {
+            console.error("Database error creating admin:", err);
+            if (err.code === 'ER_DUP_ENTRY') {
+                if (err.sqlMessage.includes('email')) {
+                    return res.status(400).json({ message: "This email is already registered" });
+                } else if (err.sqlMessage.includes('username')) {
+                    return res.status(400).json({ message: "This username is already taken" });
+                } else if (err.sqlMessage.includes('contact_number')) {
+                    return res.status(400).json({ message: "This contact number is already registered" });
+                }
+                return res.status(400).json({ message: "Duplicate entry. Email, username, or contact number already exists" });
+            }
+            return res.status(500).json({ message: "Failed to create admin account", error: err });
+        }
+        
+        // Log admin creation
+        const adminUserId = req.headers['user-id'] || req.body.userId;
+        logAuditEvent(
+            'admin_created',
+            adminUserId,
+            data.insertId,
+            data.insertId,
+            `Admin account created: ${email} (${username})`,
+            { email, username, createdBy: adminUserId },
+            req
+        );
+        
+        return res.status(201).json({ message: "Admin account created successfully", userId: data.insertId });
+    });
+});
+
+// Update user role (admin only)
+app.put("/users/:id/role", checkAdmin, (req, res) => {
+    const userId = req.params.id;
+    const { role } = req.body;
+
+    if (!role || (role !== 'user' && role !== 'admin')) {
+        return res.status(400).json({ message: "Valid role (user or admin) is required" });
+    }
+
+    // Prevent admin from removing their own admin status
+    const adminUserId = req.headers['user-id'] || req.body.userId;
+    if (adminUserId && parseInt(adminUserId) === parseInt(userId) && role !== 'admin') {
+        return res.status(400).json({ message: "You cannot remove your own admin privileges" });
+    }
+
+    const q = "UPDATE users SET role = ? WHERE id = ?";
+    db.query(q, [role, userId], (err, data) => {
+        if (err) {
+            console.error("Database error updating user role:", err);
+            return res.status(500).json({ message: "Failed to update user role", error: err });
+        }
+
+        if (data.affectedRows === 0) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        // Get user info for logging
+        const getUserQuery = "SELECT email, username FROM users WHERE id = ?";
+        db.query(getUserQuery, [userId], (err, userData) => {
+            if (!err && userData.length > 0) {
+                const adminUserId = req.headers['user-id'] || req.body.userId;
+                logAuditEvent(
+                    'role_change',
+                    adminUserId,
+                    userId,
+                    userId,
+                    `User role changed to ${role}: ${userData[0].email} (${userData[0].username})`,
+                    { userId, oldRole: 'unknown', newRole: role, userEmail: userData[0].email },
+                    req
+                );
+            }
+        });
+
+        return res.json({ message: "User role updated successfully" });
+    });
+});
+
+// Delete user (admin only)
+app.delete("/users/:id", checkAdmin, (req, res) => {
+    const userId = req.params.id;
+    const adminUserId = req.headers['user-id'] || req.body.userId;
+
+    // Prevent admin from deleting themselves
+    if (adminUserId && parseInt(adminUserId) === parseInt(userId)) {
+        return res.status(400).json({ message: "You cannot delete your own account" });
+    }
+
+    // Get user info before deletion for logging
+    const getUserQuery = "SELECT email, username FROM users WHERE id = ?";
+    db.query(getUserQuery, [userId], (err, userData) => {
+        if (err) {
+            console.error("Database error fetching user for deletion:", err);
+        }
+
+        const userEmail = userData && userData.length > 0 ? userData[0].email : 'unknown';
+        const username = userData && userData.length > 0 ? userData[0].username : 'unknown';
+
+        const q = "DELETE FROM users WHERE id = ?";
+        db.query(q, [userId], (err, data) => {
+            if (err) {
+                console.error("Database error deleting user:", err);
+                return res.status(500).json({ message: "Failed to delete user", error: err });
+            }
+
+            if (data.affectedRows === 0) {
+                return res.status(404).json({ message: "User not found" });
+            }
+
+            // Log user deletion
+            logAuditEvent(
+                'user_deletion',
+                adminUserId,
+                userId,
+                userId,
+                `User deleted: ${userEmail} (${username})`,
+                { deletedUserId: userId, email: userEmail, username },
+                req
+            );
+
+            return res.json({ message: "User deleted successfully" });
+        });
+    });
+});
+
+// Get audit logs (admin only)
+app.get("/audit-logs", checkAdmin, (req, res) => {
+    const { limit = 100, offset = 0, actionType, userId, startDate, endDate } = req.query;
+    
+    let q = `
+        SELECT 
+            al.id,
+            al.action_type,
+            al.user_id,
+            al.target_user_id,
+            al.target_id,
+            al.description,
+            al.details,
+            al.ip_address,
+            al.user_agent,
+            al.created_at,
+            u1.email as user_email,
+            u1.username as user_username,
+            u2.email as target_user_email,
+            u2.username as target_user_username
+        FROM audit_log al
+        LEFT JOIN users u1 ON al.user_id = u1.id
+        LEFT JOIN users u2 ON al.target_user_id = u2.id
+        WHERE 1=1
+    `;
+    const params = [];
+
+    if (actionType) {
+        q += " AND al.action_type = ?";
+        params.push(actionType);
+    }
+
+    if (userId) {
+        q += " AND (al.user_id = ? OR al.target_user_id = ?)";
+        params.push(userId, userId);
+    }
+
+    if (startDate) {
+        q += " AND al.created_at >= ?";
+        params.push(startDate);
+    }
+
+    if (endDate) {
+        q += " AND al.created_at <= ?";
+        params.push(endDate);
+    }
+
+    q += " ORDER BY al.created_at DESC LIMIT ? OFFSET ?";
+    params.push(parseInt(limit), parseInt(offset));
+
+    db.query(q, params, (err, data) => {
+        if (err) {
+            console.error("Database error fetching audit logs:", err);
+            // If table doesn't exist, return empty array instead of error
+            if (err.code === 'ER_NO_SUCH_TABLE' || err.code === '42S02') {
+                return res.json([]);
+            }
+            return res.status(500).json({ message: "Failed to fetch audit logs", error: err.message });
+        }
+
+        // Parse JSON details safely
+        const formattedLogs = data.map(log => {
+            try {
+                return {
+                    ...log,
+                    details: log.details ? JSON.parse(log.details) : null
+                };
+            } catch (parseErr) {
+                return {
+                    ...log,
+                    details: null
+                };
+            }
+        });
+
+        return res.json(formattedLogs);
+    });
+});
+
+// Get audit log statistics (admin only)
+app.get("/audit-logs/stats", checkAdmin, (req, res) => {
+    const q = `
+        SELECT 
+            action_type,
+            COUNT(*) as count
+        FROM audit_log
+        GROUP BY action_type
+        ORDER BY count DESC
+    `;
+
+    db.query(q, (err, data) => {
+        if (err) {
+            console.error("Database error fetching audit stats:", err);
+            // If table doesn't exist, return empty array instead of error
+            if (err.code === 'ER_NO_SUCH_TABLE' || err.code === '42S02') {
+                return res.json([]);
+            }
+            return res.status(500).json({ message: "Failed to fetch audit statistics", error: err.message });
+        }
+        return res.json(data);
     });
 });
 

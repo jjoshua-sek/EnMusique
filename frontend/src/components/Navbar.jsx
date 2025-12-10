@@ -33,7 +33,9 @@ const Navbar = () => {
             </div>
             <div className="navbar-right">
                 <Link to="/shop" className="navbar-link">BROWSE</Link>
-                <Link to="/About" className="navbar-link">ABOUT US</Link>
+                {!isAdmin() && (
+                    <Link to="/About" className="navbar-link">ABOUT US</Link>
+                )}
                 <div 
                     className="navbar-cart-container"
                     onMouseEnter={handleCartMouseEnter}
@@ -98,9 +100,12 @@ const Navbar = () => {
                 ) : (
                     <>
                         {isAdmin() && (
-                            <span className="navbar-link navbar-admin-badge">ADMIN</span>
+                            <>
+                                <Link to="/users" className="navbar-link navbar-admin-link">MANAGE USERS</Link>
+                                <Link to="/audit-log" className="navbar-link navbar-admin-link">AUDIT LOG</Link>
+                            </>
                         )}
-                        <span className="navbar-link navbar-user-name">
+                        <span className={`navbar-link navbar-user-name ${isAdmin() ? 'navbar-user-name-admin' : ''}`}>
                             {user?.username || user?.email}
                         </span>
                         <button onClick={handleLogout} className="navbar-link navbar-logout-btn">

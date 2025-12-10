@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import './Shop.css';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useSearchParams } from 'react-router-dom';
 import vinylImage from '../assets/images/pngimg.com - vinyl_PNG65.png';
+import vinylBackground from '../assets/images/vinyl.png';
 import obedientCover from '../assets/images/obedient.webp';
 import earfquakeCover from '../assets/images/earfquake.webp';
 import fashionKillaCover from '../assets/images/fashion killa.webp';
@@ -26,7 +28,8 @@ const videos = [
         album: 'Red Light',
         description: 'One of the most popular songs on Bladee\'s second studio album Red Light. It features long time collaborative partner ECCO2K, who is also a part of the Drain Gang and Gravity Boys/Shield Gang (GTBSG) collective.\n\nThis song is followed by the second and last of their collaborations on this project, (For You on Red Light, 2018)\n\nIn essence, "Obedient" showcases Bladee\'s unique ability to blend electronic textures with deeply personal, fragmented lyrics about inner turmoil, characteristic of Drain',
         backgroundColor: '#1a0f1a',
-        albumCover: obedientCover
+        albumCover: obedientCover,
+        gradientColors: ['#4a1a4a', '#6b2d6b', '#8a4a8a'] // Purple gradients
     },
     {
         id: 2,
@@ -36,7 +39,8 @@ const videos = [
         album: 'IGOR',
         description: '"EARFQUAKE" is a collaboration between Tyler, The Creator and Playboi Carti. In the song, Tyler sings about a lover he depends on, who he knows he hasn\'t treated the best, but needs. This is done over beautiful, cheery piano chords and heavy, distorted drums, mixing styles from his last two albums, Cherry Bomb and Flower Boy.\n\nIn an interview with Rick Rubin on his podcast Broken Record, Tyler explains that his inspiration for the title came from there being an actual earthquake when he was writing the song. Then he decided to change the "th" to an "f."\n\nDuring Tyler\'s concert hosted by Apple Music with IGOR presentation, Tyler said the song is from 2017, and he wrote it for Justin Bieber, but "he didn\'t take it." It was also offered to Rihanna who also declined.',
         backgroundColor: '#2d1b2e',
-        albumCover: earfquakeCover
+        albumCover: earfquakeCover,
+        gradientColors: ['#5a2d5a', '#7a4a7a', '#9a6a9a'] // Purple-pink gradients
     },
     {
         id: 3,
@@ -46,7 +50,8 @@ const videos = [
         album: 'Long.Live.Asap',
         description: 'With countless references to style and fashion, this track illustrates that Rocky\'s not only on top of the fashion game, but also paints a picture of how he wants his perfect girl to dress – and more importantly, in what brands.\n\nThe music video for the song premiered on BET\'s 106 & Park on September 23, 2013. Barbadian singer Rihanna is featured throughout the video, while Rocky\'s fellow ASAP Mob member ASAP Ferg also makes a cameo appearance.[9] It was the first music video shot by Virgil Abloh.',
         backgroundColor: '#1a1a1f',
-        albumCover: fashionKillaCover
+        albumCover: fashionKillaCover,
+        gradientColors: ['#2a2a3f', '#3a3a5f', '#4a4a7f'] // Blue-purple gradients
     },
     {
         id: 4,
@@ -56,7 +61,8 @@ const videos = [
         album: 'Nevermind',
         description: 'Considered by many to be the ultimate grunge anthem, "Smells Like Teen Spirit" was the lead single for Nirvana\'s second studio album and major label debut, September 1991\'s Nevermind. The song\'s success and omnipresence in the early \'90s brought the band unrivaled popularity. Eventually, Kurt Cobain grew tired of it and removed it from their live set as often as possible.\n\nRock history recalls Kathleen Hanna from Bikini Kill scrawling the phrase "Kurt Smells Like Teen Spirit" in spray paint on a wall, from which Kurt took the title. Some say Kurt took it as a call for a revolution, in reference to the Bikini Kill-led riot grrl movement; but according to producer Butch Vig, Kurt just thought the phrase "was stupid," and it didn\'t really mean anything at all. However, it was later revealed that Hanna was referring to the brand of deodorant worn by Kurt\'s then-girlfriend and Hanna\'s then-bandmate Tobi Vail.\n\nIn a 1994 interview with Rolling Stone, Cobain said:\n\nI was trying to write the ultimate pop song. I was basically trying to rip off the Pixies. I have to admit it. When I heard [them] for the first time, I connected with that band so heavily I should have been in that band—or at least in a Pixies cover band. We used their sense of dynamics, being soft and quiet and then loud and hard.\n\nIt was one of the last tracks written and recorded for the album, and the final version is comprised of the second take out of just three takes, according to Montage of Heck and other sources.\n\n"Smells Like Teen Spirit" was voted #9 on Rolling Stone\'s list of the 500 Greatest Songs of All Time.',
         backgroundColor: '#0d0d0d',
-        albumCover: teenSpiritCover
+        albumCover: teenSpiritCover,
+        gradientColors: ['#1a1a2a', '#2a2a3a', '#3a3a4a'] // Dark gray-blue gradients
     },
     {
         id: 5,
@@ -66,7 +72,8 @@ const videos = [
         album: 'Mayday Parade (Deluxe Edition)',
         description: 'The lead single off the band\'s self-titled album tells the story of someone going through a breakup and being unable to cope with it. "Oh Well, Oh Well" shows how this person has a hard time with the idea of being separate from his now ex-partner but at the end, he\'s able to go on accepting the fact that they can be friends.\n\nCapturing the turmoil of a difficult breakup, showing a struggle to accept moving on while eventually finding peace in remaining friends, with lyrics full of heartbreak, longing, and poignant imagery like "changing colors while I sleep," making it a fan favorite for its relatable emotion and catchy, dual-vocal sound',
         backgroundColor: '#1f1a1a',
-        albumCover: ohWellCover
+        albumCover: ohWellCover,
+        gradientColors: ['#3a2a2a', '#5a3a3a', '#7a4a4a'] // Red-brown gradients
     }
 ];
 
@@ -81,6 +88,17 @@ const Shop = () => {
     const [isPlaying, setIsPlaying] = useState(true);
     const [addingToCart, setAddingToCart] = useState(false);
     const videoRef = React.useRef(null);
+    const section1Ref = React.useRef(null);
+    const wasPlayingBeforeScroll = React.useRef(false);
+    const [albums, setAlbums] = useState([]);
+    const [selectedGenre, setSelectedGenre] = useState('all');
+    const [loadingAlbums, setLoadingAlbums] = useState(true);
+    const albumsGridRef = React.useRef(null);
+    const [isDragging, setIsDragging] = useState(false);
+    const [startX, setStartX] = useState(0);
+    const [scrollLeft, setScrollLeft] = useState(0);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const section2Ref = React.useRef(null);
 
     useEffect(() => {
         // Prevent body scrolling
@@ -91,6 +109,54 @@ const Shop = () => {
             document.body.style.overflow = 'unset';
         };
     }, []);
+
+    // Fetch albums for section 2
+    useEffect(() => {
+        const fetchAlbums = async () => {
+            try {
+                setLoadingAlbums(true);
+                const response = await fetch('http://localhost:8800/albums');
+                const data = await response.json();
+                setAlbums(data.filter(album => album.image)); // Only albums with images
+            } catch (error) {
+                console.error('Error fetching albums:', error);
+                setAlbums([]);
+            } finally {
+                setLoadingAlbums(false);
+            }
+        };
+        fetchAlbums();
+    }, []);
+
+    // Handle navigation to specific album from home page
+    useEffect(() => {
+        const albumId = searchParams.get('albumId');
+        if (albumId && albums.length > 0 && section2Ref.current) {
+            // Wait a bit for the DOM to render
+            setTimeout(() => {
+                // Scroll to section 2
+                section2Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                
+                // Find and scroll to the specific album card
+                setTimeout(() => {
+                    const albumCard = document.querySelector(`[data-album-id="${albumId}"]`);
+                    if (albumCard && albumsGridRef.current) {
+                        // Scroll the grid to show the album
+                        albumCard.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                        
+                        // Highlight the album card briefly
+                        albumCard.classList.add('album-card-highlight');
+                        setTimeout(() => {
+                            albumCard.classList.remove('album-card-highlight');
+                        }, 2000);
+                    }
+                }, 500);
+            }, 100);
+            
+            // Clear the URL parameter
+            setSearchParams({});
+        }
+    }, [albums, searchParams, setSearchParams]);
 
     useEffect(() => {
         // Reset loading state when video changes
@@ -105,6 +171,47 @@ const Shop = () => {
             videoRef.current.muted = isMuted;
         }
     }, [volume, isMuted]);
+
+    // Auto-pause video when not on section 1
+    useEffect(() => {
+        if (!section1Ref.current || !videoRef.current) return;
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        // Section 1 is visible - resume video if it was playing before
+                        if (wasPlayingBeforeScroll.current && videoRef.current) {
+                            videoRef.current.play().catch((error) => {
+                                console.error('Error resuming video:', error);
+                            });
+                            setIsPlaying(true);
+                        }
+                    } else {
+                        // Section 1 is not visible - pause video
+                        if (videoRef.current && !videoRef.current.paused) {
+                            wasPlayingBeforeScroll.current = true;
+                            videoRef.current.pause();
+                            setIsPlaying(false);
+                        } else {
+                            wasPlayingBeforeScroll.current = false;
+                        }
+                    }
+                });
+            },
+            {
+                threshold: 0.5 // Trigger when at least 50% of section 1 is visible
+            }
+        );
+
+        observer.observe(section1Ref.current);
+
+        return () => {
+            if (section1Ref.current) {
+                observer.unobserve(section1Ref.current);
+            }
+        };
+    }, []);
 
     const handlePreviousVideo = () => {
         setSlideDirection('left');
@@ -259,16 +366,212 @@ const Shop = () => {
 
     const currentVideo = videos[currentVideoIndex];
 
+    // Extract unique genres from albums
+    const allGenres = React.useMemo(() => {
+        const genreSet = new Set();
+        albums.forEach(album => {
+            if (album.genre) {
+                // Split comma-separated genres and add each one
+                const genres = album.genre.split(',').map(g => g.trim()).filter(Boolean);
+                genres.forEach(genre => genreSet.add(genre));
+            }
+        });
+        return Array.from(genreSet).sort();
+    }, [albums]);
+
+    // Filter albums by selected genre
+    const filteredAlbums = React.useMemo(() => {
+        if (selectedGenre === 'all') {
+            return albums;
+        }
+        return albums.filter(album => {
+            if (!album.genre) return false;
+            const albumGenres = album.genre.split(',').map(g => g.trim());
+            return albumGenres.includes(selectedGenre);
+        });
+    }, [albums, selectedGenre]);
+
+    // Drag scrolling handlers
+    const dragStartPos = React.useRef({ x: 0, y: 0 });
+    const hasDragged = React.useRef(false);
+
+    const handleMouseDown = (e) => {
+        if (!albumsGridRef.current) return;
+        hasDragged.current = false;
+        dragStartPos.current = { x: e.pageX, y: e.pageY };
+        setStartX(e.pageX - albumsGridRef.current.offsetLeft);
+        setScrollLeft(albumsGridRef.current.scrollLeft);
+        setIsDragging(true);
+        albumsGridRef.current.style.cursor = 'grabbing';
+        albumsGridRef.current.style.userSelect = 'none';
+    };
+
+    const handleMouseLeave = () => {
+        setIsDragging(false);
+        hasDragged.current = false;
+        if (albumsGridRef.current) {
+            albumsGridRef.current.style.cursor = 'grab';
+            albumsGridRef.current.style.userSelect = 'auto';
+        }
+    };
+
+    const handleMouseUp = (e) => {
+        setIsDragging(false);
+        if (albumsGridRef.current) {
+            albumsGridRef.current.style.cursor = 'grab';
+            albumsGridRef.current.style.userSelect = 'auto';
+        }
+        // Reset after a short delay to allow click event
+        setTimeout(() => {
+            hasDragged.current = false;
+        }, 100);
+    };
+
+    const handleMouseMove = (e) => {
+        if (!isDragging || !albumsGridRef.current) return;
+        const deltaX = Math.abs(e.pageX - dragStartPos.current.x);
+        const deltaY = Math.abs(e.pageY - dragStartPos.current.y);
+        
+        // Only consider it dragging if moved more than 5px
+        if (deltaX > 5 || deltaY > 5) {
+            hasDragged.current = true;
+            e.preventDefault();
+            const x = e.pageX - albumsGridRef.current.offsetLeft;
+            const walk = (x - startX) * 2; // Scroll speed multiplier
+            albumsGridRef.current.scrollLeft = scrollLeft - walk;
+        }
+    };
+
+    // Add album to cart handler
+    const handleAlbumAddToCart = async (album) => {
+        if (!isAuthenticated()) {
+            alert('Please login to add items to cart');
+            return;
+        }
+
+        // Check stock availability
+        if (album.stock <= 0) {
+            alert(`Sorry, "${album.prod_name}" is currently out of stock.`);
+            return;
+        }
+
+        // Check if item is already in cart and if adding more would exceed stock
+        try {
+            const cartResponse = await fetch(`http://localhost:8800/cart?userId=${user.id}`);
+            if (cartResponse.ok) {
+                const cartItems = await cartResponse.json();
+                const existingCartItem = cartItems.find(item => item.album_id === album.id);
+                
+                if (existingCartItem) {
+                    const totalQuantity = existingCartItem.quantity + 1;
+                    if (totalQuantity > album.stock) {
+                        alert(`You already have ${existingCartItem.quantity} of "${album.prod_name}" in your cart. Only ${album.stock} available in stock.`);
+                        return;
+                    }
+                }
+            }
+
+            // Add to cart
+            const response = await fetch('http://localhost:8800/cart/add', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    userId: user.id,
+                    albumId: album.id,
+                    quantity: 1
+                })
+            });
+
+            const data = await response.json();
+            
+            if (response.ok) {
+                alert(`Added "${album.prod_name}" to cart!`);
+                refreshCart(); // Refresh cart to update count
+            } else {
+                if (response.status === 400 && data.message) {
+                    alert(data.message);
+                } else {
+                    alert(data.message || 'Failed to add item to cart');
+                }
+            }
+        } catch (error) {
+            console.error('Error adding to cart:', error);
+            alert('Failed to add item to cart');
+        }
+    };
+
     return (
         <div className="shop-container">
             {/* Section 1: Discover Musique */}
             <section 
+                ref={section1Ref}
                 className="shop-section section-1"
                 style={{ 
                     backgroundColor: currentVideo.backgroundColor,
                     transition: 'background-color 0.5s ease'
                 }}
             >
+                {/* Gradient Circles Background */}
+                <div className="gradient-circles-container">
+                    <div 
+                        className="gradient-circle circle-1"
+                        style={{
+                            background: `radial-gradient(circle, ${currentVideo.gradientColors[0]}80, ${currentVideo.gradientColors[0]}00)`,
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-2"
+                        style={{
+                            background: `radial-gradient(circle, ${currentVideo.gradientColors[1]}90, ${currentVideo.gradientColors[1]}00)`,
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-3"
+                        style={{
+                            background: `radial-gradient(circle, ${currentVideo.gradientColors[2]}80, ${currentVideo.gradientColors[2]}00)`,
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-4"
+                        style={{
+                            background: `radial-gradient(circle, ${currentVideo.gradientColors[0]}70, ${currentVideo.gradientColors[0]}00)`,
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-5"
+                        style={{
+                            background: `radial-gradient(circle, ${currentVideo.gradientColors[1]}75, ${currentVideo.gradientColors[1]}00)`,
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-6"
+                        style={{
+                            background: `radial-gradient(circle, ${currentVideo.gradientColors[2]}85, ${currentVideo.gradientColors[2]}00)`,
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-7"
+                        style={{
+                            background: `radial-gradient(circle, ${currentVideo.gradientColors[0]}65, ${currentVideo.gradientColors[0]}00)`,
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-8"
+                        style={{
+                            background: `radial-gradient(circle, ${currentVideo.gradientColors[1]}80, ${currentVideo.gradientColors[1]}00)`,
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                </div>
                 <button 
                     className="add-to-cart-btn"
                     onClick={handleAddToCart}
@@ -357,11 +660,92 @@ const Shop = () => {
                 </button>
             </section>
 
-            {/* Section 2: Placeholder */}
-            <section className="shop-section section-2">
-                <div className="section-content">
-                    <h2>Section 2</h2>
-                    <p>Content coming soon...</p>
+            {/* Section 2: Vinyl Section */}
+            <section 
+                ref={section2Ref}
+                className="shop-section section-2"
+                style={{
+                    backgroundImage: `url(${vinylBackground})`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                    backgroundRepeat: 'no-repeat'
+                }}
+            >
+                <div className="vinyl-section-container">
+                    <div className="vinyl-section-header">
+                        <h2 className="vinyl-section-title">VINYL COLLECTION</h2>
+                        <div className="genre-filter-container">
+                            <label htmlFor="genre-filter" className="genre-filter-label">Filter by Genre:</label>
+                            <select
+                                id="genre-filter"
+                                className="genre-filter"
+                                value={selectedGenre}
+                                onChange={(e) => setSelectedGenre(e.target.value)}
+                            >
+                                <option value="all">All Genres</option>
+                                {allGenres.map(genre => (
+                                    <option key={genre} value={genre}>{genre}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+                    {loadingAlbums ? (
+                        <div className="albums-loading">
+                            <p>Loading albums...</p>
+                        </div>
+                    ) : (
+                        <div 
+                            className="albums-grid"
+                            ref={albumsGridRef}
+                            onMouseDown={handleMouseDown}
+                            onMouseLeave={handleMouseLeave}
+                            onMouseUp={handleMouseUp}
+                            onMouseMove={handleMouseMove}
+                        >
+                            {filteredAlbums.length === 0 ? (
+                                <div className="no-albums">
+                                    <p>No albums found{selectedGenre !== 'all' ? ` in ${selectedGenre}` : ''}.</p>
+                                </div>
+                            ) : (
+                                filteredAlbums.map((album) => (
+                                    <div 
+                                        key={album.id} 
+                                        data-album-id={album.id}
+                                        className="album-card"
+                                        onClick={(e) => {
+                                            if (!hasDragged.current) {
+                                                handleAlbumAddToCart(album);
+                                            }
+                                        }}
+                                    >
+                                        <div className="album-card-image-container">
+                                            <img
+                                                src={`http://localhost:8800/albumCovers/${album.image}`}
+                                                alt={album.prod_name}
+                                                className="album-card-image"
+                                            />
+                                            <div className="album-card-darken"></div>
+                                            <div className="album-card-cart-overlay">
+                                                <div className="cart-icon-wrapper">
+                                                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                                        <path d="M7 18C5.9 18 5.01 18.9 5.01 20C5.01 21.1 5.9 22 7 22C8.1 22 9 21.1 9 20C9 18.9 8.1 18 7 18ZM1 2V4H3L6.6 11.59L5.25 14.04C5.09 14.32 5 14.65 5 15C5 16.1 5.9 17 7 17H19V15H7.42C7.28 15 7.17 14.89 7.17 14.75L7.2 14.63L8.1 13H16.55C17.3 13 17.96 12.59 18.3 11.97L21.88 5.48C22.25 4.82 21.77 4 21.01 4H5.21L4.27 2H1ZM17 18C15.9 18 15.01 18.9 15.01 20C15.01 21.1 15.9 22 17 22C18.1 22 19 21.1 19 20C19 18.9 18.1 18 17 18Z" fill="white"/>
+                                                    </svg>
+                                                </div>
+                                                <p className="add-to-cart-text">Add to Cart</p>
+                                            </div>
+                                        </div>
+                                        <div className="album-card-details">
+                                            <h3 className="album-card-title">{album.prod_name}</h3>
+                                            {album.genre && (
+                                                <p className="album-card-genre">{album.genre}</p>
+                                            )}
+                                            <p className="album-card-price-static">${album.price}</p>
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    )}
                 </div>
             </section>
 

@@ -119,7 +119,14 @@ const Background = () => {
               <p className="empty-songs">No track list provided.</p>
             )}
             <div className="panel-actions">
-              <button className="buy-button">Buy Vinyl?</button>
+              <button 
+                className="buy-button"
+                onClick={() => {
+                  navigate(`/shop?albumId=${selectedAlbum.id}`);
+                }}
+              >
+                Buy Vinyl?
+              </button>
             </div>
           </div>
         </div>
