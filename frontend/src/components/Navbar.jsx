@@ -176,9 +176,12 @@ const Navbar = () => {
                                 )}
                             </div>
                         )}
-                        <span className={`navbar-link navbar-user-name ${isAdmin() ? 'navbar-user-name-admin' : ''}`}>
+                        <Link 
+                            to="/profile"
+                            className={`navbar-link navbar-user-name ${isAdmin() ? 'navbar-user-name-admin' : ''}`}
+                        >
                             {user?.username || user?.email}
-                        </span>
+                        </Link>
                         <button onClick={handleLogout} className="navbar-link navbar-logout-btn">
                             LOGOUT
                         </button>

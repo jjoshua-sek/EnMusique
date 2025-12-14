@@ -1182,6 +1182,11 @@ const Shop = () => {
                     />
                 </div>
 
+                {!selectedInstrumentType && (
+                    <div className="choose-text-container">
+                        <h1 className="choose-text">CHOOSE</h1>
+                    </div>
+                )}
                 {selectedInstrumentType && (
                     <div className="instruments-container">
                         <div className="instruments-header">

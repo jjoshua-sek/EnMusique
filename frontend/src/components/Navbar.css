@@ -117,6 +117,14 @@
     justify-content: center;
     text-align: center;
     line-height: 1;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.3s ease;
+}
+
+.navbar-user-name:hover {
+    background-color: rgba(55, 199, 44, 0.1);
+    transform: scale(1.05);
 }
 
 .navbar-user-name-admin {

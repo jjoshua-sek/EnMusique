@@ -1033,6 +1033,24 @@
     background-color: #1a1a2a;
 }
 
+.choose-text-container {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 5;
+    pointer-events: none;
+}
+
+.choose-text {
+    font-family: 'ThunderBlack', sans-serif;
+    font-size: 12em;
+    color: #020202;
+    margin: 0;
+    text-align: center;
+    text-shadow: 2px 2px 4px rgba(255, 255, 255, 0.3);
+}
+
 /* Guitar Container - Left Side */
 .guitar-container {
     position: absolute;
@@ -1059,6 +1077,11 @@
     transform-origin: center;
     cursor: pointer;
     pointer-events: auto;
+    transition: transform 0.3s ease;
+}
+
+.guitar-container:hover .guitar-image {
+    transform: rotate(180deg) scale(1.1);
 }
 
 /* Piano Container - Right Side */
@@ -1087,6 +1110,11 @@
     transform-origin: center;
     cursor: pointer;
     pointer-events: auto;
+    transition: transform 0.3s ease;
+}
+
+.piano-container:hover .piano-image {
+    transform: rotate(90deg) scale(1.1);
 }
 
 /* Section 3 Background Colors */

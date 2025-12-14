@@ -14,6 +14,8 @@ import Background from "./pages/background";
 import UserManagement from "./pages/UserManagement";
 import AuditLog from "./pages/AuditLog";
 import ManageProducts from "./pages/ManageProducts";
+import Cart from "./pages/Cart";
+import Profile from "./pages/Profile";
 import Navbar from "./components/Navbar";
 import { AuthProvider } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
@@ -36,6 +38,8 @@ function App() {
               <Route path="/users" element={<UserManagement />} />
               <Route path="/manage-products" element={<ManageProducts />} />
               <Route path="/audit-log" element={<AuditLog />} />
+              <Route path="/cart" element={<Cart />} />
+              <Route path="/profile" element={<Profile />} />
             </Routes>
           </div>
         </BrowserRouter>

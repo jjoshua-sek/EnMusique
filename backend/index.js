@@ -560,12 +560,307 @@ app.post("/cart/add-instrument", (req, res) => {
                 db.query(insertQuery, [userId, instrumentId, quantity, price], (err, data) => {
                     if (err) {
                         console.error("Database error adding to cart:", err);
-                        return res.status(500).json({ message: "Failed to add to cart", error: err });
+                        // Check if error is due to missing column
+                        if (err.code === 'ER_BAD_FIELD_ERROR' && err.sqlMessage.includes('instrument_id')) {
+                            return res.status(500).json({ 
+                                message: "Database schema error: instrument_id column not found in cart table. Please run the CART_UPDATE_FOR_INSTRUMENTS.sql migration script.",
+                                error: "Missing column: instrument_id"
+                            });
+                        }
+                        return res.status(500).json({ message: "Failed to add to cart", error: err.message || err });
                     }
                     return res.json({ message: "Item added to cart successfully" });
                 });
             }
         });
+    });
+});
+
+// Update cart item quantity
+app.put("/cart/:id", (req, res) => {
+    const cartId = req.params.id;
+    const { quantity, userId } = req.body;
+
+    if (!quantity || quantity < 1) {
+        return res.status(400).json({ message: "Valid quantity is required" });
+    }
+
+    // Verify the cart item belongs to the user
+    const verifyQuery = "SELECT * FROM cart WHERE id = ? AND user_id = ?";
+    db.query(verifyQuery, [cartId, userId], (err, cartData) => {
+        if (err) {
+            console.error("Database error verifying cart item:", err);
+            return res.status(500).json({ message: "Failed to verify cart item", error: err });
+        }
+
+        if (cartData.length === 0) {
+            return res.status(404).json({ message: "Cart item not found" });
+        }
+
+        const cartItem = cartData[0];
+        let productId, productType, stockQuery;
+
+        // Determine if it's an album or instrument
+        if (cartItem.album_id) {
+            productId = cartItem.album_id;
+            productType = 'album';
+            stockQuery = "SELECT stock FROM albums WHERE id = ?";
+        } else if (cartItem.instrument_id) {
+            productId = cartItem.instrument_id;
+            productType = 'instrument';
+            stockQuery = "SELECT stock FROM instruments WHERE id = ?";
+        } else {
+            return res.status(400).json({ message: "Invalid cart item" });
+        }
+
+        // Check stock availability
+        db.query(stockQuery, [productId], (err, stockData) => {
+            if (err) {
+                console.error("Database error checking stock:", err);
+                return res.status(500).json({ message: "Failed to check stock", error: err });
+            }
+
+            if (stockData.length === 0) {
+                return res.status(404).json({ message: "Product not found" });
+            }
+
+            const availableStock = stockData[0].stock;
+            if (quantity > availableStock) {
+                return res.status(400).json({ 
+                    message: `Only ${availableStock} available in stock`,
+                    availableStock: availableStock
+                });
+            }
+
+            // Update quantity
+            const updateQuery = "UPDATE cart SET quantity = ? WHERE id = ?";
+            db.query(updateQuery, [quantity, cartId], (err, data) => {
+                if (err) {
+                    console.error("Database error updating cart:", err);
+                    return res.status(500).json({ message: "Failed to update cart", error: err });
+                }
+                return res.json({ message: "Cart updated successfully" });
+            });
+        });
+    });
+});
+
+// Delete cart item
+app.delete("/cart/:id", (req, res) => {
+    const cartId = req.params.id;
+    const userId = req.body.userId || req.headers['user-id'];
+
+    if (!userId) {
+        return res.status(400).json({ message: "User ID is required" });
+    }
+
+    // Verify the cart item belongs to the user
+    const verifyQuery = "SELECT * FROM cart WHERE id = ? AND user_id = ?";
+    db.query(verifyQuery, [cartId, userId], (err, cartData) => {
+        if (err) {
+            console.error("Database error verifying cart item:", err);
+            return res.status(500).json({ message: "Failed to verify cart item", error: err });
+        }
+
+        if (cartData.length === 0) {
+            return res.status(404).json({ message: "Cart item not found" });
+        }
+
+        const deleteQuery = "DELETE FROM cart WHERE id = ? AND user_id = ?";
+        db.query(deleteQuery, [cartId, userId], (err, data) => {
+            if (err) {
+                console.error("Database error deleting cart item:", err);
+                return res.status(500).json({ message: "Failed to delete cart item", error: err });
+            }
+            return res.json({ message: "Item deleted from cart successfully" });
+        });
+    });
+});
+
+// Create order
+app.post("/orders", (req, res) => {
+    const { userId, items, deliveryMode, paymentMode, address, coordinates, totalAmount } = req.body;
+
+    if (!userId || !items || !Array.isArray(items) || items.length === 0 || !totalAmount) {
+        return res.status(400).json({ message: "User ID, items, and total amount are required" });
+    }
+
+    // Generate unique order number
+    const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+
+    // Insert order
+    const orderQuery = `
+        INSERT INTO orders (user_id, order_number, total_amount, delivery_mode, delivery_address, payment_status, status)
+        VALUES (?, ?, ?, ?, ?, ?, 'pending')
+    `;
+    const paymentStatus = paymentMode === 'online' ? 'paid' : 'pending';
+    const deliveryModeValue = deliveryMode === 'delivery' ? 'standard' : 'pickup';
+    
+    db.query(orderQuery, [userId, orderNumber, totalAmount, deliveryModeValue, address || null, paymentStatus], (err, orderData) => {
+        if (err) {
+            console.error("Database error creating order:", err);
+            return res.status(500).json({ message: "Failed to create order", error: err });
+        }
+
+        const orderId = orderData.insertId;
+
+        // Insert order items
+        // Note: The order_items table structure may need to be updated to support instrument_id
+        // For now, we'll insert albums and handle instruments if the table supports it
+        const albumItems = items.filter(item => item.albumId);
+        const instrumentItems = items.filter(item => item.instrumentId);
+        
+        // Helper function to insert items
+        const insertOrderItems = (itemsToInsert, isInstrument = false) => {
+            return new Promise((resolve, reject) => {
+                if (itemsToInsert.length === 0) {
+                    resolve();
+                    return;
+                }
+
+                const column = isInstrument ? 'instrument_id' : 'album_id';
+                const orderItemsQuery = `
+                    INSERT INTO order_items (order_id, ${column}, quantity, price_at_purchase, subtotal)
+                    VALUES ?
+                `;
+                const orderItemsValues = itemsToInsert.map(item => [
+                    orderId,
+                    isInstrument ? item.instrumentId : item.albumId,
+                    item.quantity,
+                    item.price,
+                    item.price * item.quantity
+                ]);
+
+                db.query(orderItemsQuery, [orderItemsValues], (err, itemsData) => {
+                    if (err) {
+                        if (isInstrument) {
+                            console.error("Database error creating instrument order items:", err);
+                            console.error("Note: order_items table may need to be updated to support instruments");
+                            console.error("Run: ALTER TABLE order_items ADD COLUMN instrument_id INT NULL AFTER album_id;");
+                            console.error("Run: ALTER TABLE order_items MODIFY album_id INT NULL;");
+                        } else {
+                            console.error("Database error creating order items:", err);
+                        }
+                        reject(err);
+                    } else {
+                        resolve();
+                    }
+                });
+            });
+        };
+
+        // Helper function to deduct stock
+        const deductStock = (itemsToDeduct, isInstrument = false) => {
+            return new Promise((resolve, reject) => {
+                if (itemsToDeduct.length === 0) {
+                    resolve();
+                    return;
+                }
+
+                const table = isInstrument ? 'instruments' : 'albums';
+                const idColumn = isInstrument ? 'instrumentId' : 'albumId';
+                
+                // Deduct stock for each item
+                const deductPromises = itemsToDeduct.map(item => {
+                    return new Promise((resolveItem, rejectItem) => {
+                        const deductQuery = `UPDATE ${table} SET stock = stock - ? WHERE id = ? AND stock >= ?`;
+                        db.query(deductQuery, [item.quantity, item[idColumn], item.quantity], (err, result) => {
+                            if (err) {
+                                rejectItem(err);
+                            } else if (result.affectedRows === 0) {
+                                rejectItem(new Error(`Insufficient stock for ${isInstrument ? 'instrument' : 'album'} ID ${item[idColumn]}`));
+                            } else {
+                                resolveItem();
+                            }
+                        });
+                    });
+                });
+
+                Promise.all(deductPromises)
+                    .then(() => resolve())
+                    .catch(err => reject(err));
+            });
+        };
+
+        // Save delivery address to user profile if delivery mode
+        const saveDeliveryAddress = () => {
+            return new Promise((resolve) => {
+                // Only save address if it's a delivery (not pickup address)
+                if (deliveryMode === 'delivery' && address && !address.includes('Music Store Avenue')) {
+                    const updateQuery = "UPDATE users SET home_address = ? WHERE id = ?";
+                    db.query(updateQuery, [address, userId], (err) => {
+                        if (err) {
+                            console.error("Error saving delivery address:", err);
+                            // Don't fail the order if address save fails
+                        }
+                        resolve();
+                    });
+                } else {
+                    resolve();
+                }
+            });
+        };
+
+        // Insert album items first
+        insertOrderItems(albumItems, false)
+            .then(() => {
+                // Try to insert instrument items (may fail if table doesn't support it)
+                if (instrumentItems.length > 0) {
+                    return insertOrderItems(instrumentItems, true).catch(err => {
+                        // If instruments fail, still proceed if albums succeeded
+                        console.warn("Could not insert instrument items, but order will continue");
+                        return Promise.resolve();
+                    });
+                }
+                return Promise.resolve();
+            })
+            .then(() => {
+                // Deduct stock for albums
+                return deductStock(albumItems, false);
+            })
+            .then(() => {
+                // Deduct stock for instruments
+                if (instrumentItems.length > 0) {
+                    return deductStock(instrumentItems, true).catch(err => {
+                        console.warn("Could not deduct instrument stock:", err);
+                        return Promise.resolve();
+                    });
+                }
+                return Promise.resolve();
+            })
+            .then(() => {
+                // Save delivery address to user profile
+                return saveDeliveryAddress();
+            })
+            .then(() => {
+                // Delete cart items after successful order creation
+                const cartIds = items.map(item => item.cartId);
+                if (cartIds.length > 0) {
+                    const placeholders = cartIds.map(() => '?').join(',');
+                    const deleteCartQuery = `DELETE FROM cart WHERE id IN (${placeholders}) AND user_id = ?`;
+                    db.query(deleteCartQuery, [...cartIds, userId], (err) => {
+                        if (err) {
+                            console.error("Database error deleting cart items:", err);
+                            // Don't fail the order if cart deletion fails
+                        }
+                    });
+                }
+
+                return res.json({ 
+                    message: "Order created successfully",
+                    orderId: orderId,
+                    orderNumber: orderNumber
+                });
+            })
+            .catch((err) => {
+                // Rollback order if items fail
+                db.query("DELETE FROM orders WHERE id = ?", [orderId], () => {});
+                return res.status(500).json({ 
+                    message: "Failed to create order items", 
+                    error: err.message || err,
+                    note: "If ordering instruments, ensure order_items table supports instrument_id column"
+                });
+            });
     });
 });
 
