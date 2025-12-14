@@ -186,9 +186,6 @@ const Navbar = () => {
             </div>
             <div className="navbar-right">
                 <Link to="/shop" className="navbar-link">BROWSE</Link>
-                {!isAdmin() && (
-                    <Link to="/About" className="navbar-link">ABOUT US</Link>
-                )}
                 <div 
                     className="navbar-cart-container"
                     onMouseEnter={handleCartMouseEnter}

@@ -233,118 +233,135 @@ const Cart = () => {
 
     return (
         <div className="cart-page">
-            <div className="cart-container">
-                <h1 className="cart-title">Shopping Cart</h1>
-
-                {cartItems.length === 0 ? (
-                    <div className="empty-cart">
-                        <p>Your cart is empty</p>
-                        <button onClick={() => navigate('/shop')} className="shop-btn">
-                            Continue Shopping
-                        </button>
-                    </div>
-                ) : (
-                    <>
-                        <div className="cart-actions">
-                            <button
-                                className="select-all-btn"
-                                onClick={handleSelectAll}
-                            >
-                                {selectedItems.size === cartItems.length ? 'Deselect All' : 'Select All'}
-                            </button>
-                            {selectedItems.size > 0 && (
-                                <>
-                                    <button
-                                        className="checkout-btn"
-                                        onClick={handleCheckout}
-                                        disabled={loading}
-                                    >
-                                        Checkout ({selectedItems.size})
-                                    </button>
-                                    <button
-                                        className="delete-btn"
-                                        onClick={handleDeleteSelected}
-                                        disabled={loading}
-                                    >
-                                        Delete Selected ({selectedItems.size})
-                                    </button>
-                                </>
-                            )}
+            <div className="cart-banner">
+                <h1 className="cart-banner-title">Shopping Cart</h1>
+            </div>
+            
+            <div className="cart-content-wrapper">
+                <div className="cart-main-content">
+                    {cartItems.length === 0 ? (
+                        <div className="empty-cart">
+                            <div className="cart-section">
+                                <h2 className="section-title">Your Cart is Empty</h2>
+                                <p className="empty-message">Add some items to get started!</p>
+                                <button onClick={() => navigate('/shop')} className="shop-btn">
+                                    Continue Shopping
+                                </button>
+                            </div>
                         </div>
-
-                        <div className="cart-items">
-                            {cartItems.map((item) => {
-                                const isSelected = selectedItems.has(item.id);
-                                const qty = quantities[item.id] || item.quantity;
-                                const stock = getItemStock(item);
-                                const isOutOfStock = stock <= 0;
-
-                                return (
-                                    <div
-                                        key={item.id}
-                                        className={`cart-item ${isSelected ? 'selected' : ''} ${isOutOfStock ? 'out-of-stock' : ''}`}
+                    ) : (
+                        <div className="cart-body">
+                            <div className="cart-section">
+                                <div className="cart-actions">
+                                    <button
+                                        className="select-all-btn"
+                                        onClick={handleSelectAll}
                                     >
-                                        <div className="cart-item-checkbox">
-                                            <input
-                                                type="checkbox"
-                                                checked={isSelected}
-                                                onChange={() => handleSelectItem(item.id)}
-                                                disabled={isOutOfStock}
-                                            />
-                                        </div>
-                                        <div className="cart-item-image">
-                                            <img src={getItemImage(item)} alt={getItemName(item)} />
-                                        </div>
-                                        <div className="cart-item-details">
-                                            <h3>{getItemName(item)}</h3>
-                                            <p className="cart-item-price">${parseFloat(item.price_at_time).toFixed(2)}</p>
-                                            {isOutOfStock && (
-                                                <p className="out-of-stock-text">Out of Stock</p>
-                                            )}
-                                        </div>
-                                        <div className="cart-item-quantity">
+                                        {selectedItems.size === cartItems.length ? 'Deselect All' : 'Select All'}
+                                    </button>
+                                    {selectedItems.size > 0 && (
+                                        <>
                                             <button
-                                                className="qty-btn"
-                                                onClick={() => handleQuantityChange(item.id, -1)}
-                                                disabled={qty <= 1 || isOutOfStock}
+                                                className="checkout-btn"
+                                                onClick={handleCheckout}
+                                                disabled={loading}
                                             >
-                                                −
+                                                Checkout ({selectedItems.size})
                                             </button>
-                                            <span className="qty-display">{qty}</span>
                                             <button
-                                                className="qty-btn"
-                                                onClick={() => handleQuantityChange(item.id, 1)}
-                                                disabled={qty >= stock || isOutOfStock}
+                                                className="delete-btn"
+                                                onClick={handleDeleteSelected}
+                                                disabled={loading}
                                             >
-                                                +
+                                                Delete Selected ({selectedItems.size})
                                             </button>
-                                        </div>
-                                        <div className="cart-item-total">
-                                            <p>${(parseFloat(item.price_at_time) * qty).toFixed(2)}</p>
+                                        </>
+                                    )}
+                                </div>
+
+                                <div className="cart-items">
+                                    {cartItems.map((item) => {
+                                        const isSelected = selectedItems.has(item.id);
+                                        const qty = quantities[item.id] || item.quantity;
+                                        const stock = getItemStock(item);
+                                        const isOutOfStock = stock <= 0;
+
+                                        return (
+                                            <div
+                                                key={item.id}
+                                                className={`cart-item ${isSelected ? 'selected' : ''} ${isOutOfStock ? 'out-of-stock' : ''}`}
+                                            >
+                                                <div className="cart-item-checkbox">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isSelected}
+                                                        onChange={() => handleSelectItem(item.id)}
+                                                        disabled={isOutOfStock}
+                                                    />
+                                                </div>
+                                                <div className="cart-item-image">
+                                                    <img src={getItemImage(item)} alt={getItemName(item)} />
+                                                </div>
+                                                <div className="cart-item-details">
+                                                    <h3>{getItemName(item)}</h3>
+                                                    <p className="cart-item-price">${parseFloat(item.price_at_time).toFixed(2)}</p>
+                                                    {isOutOfStock && (
+                                                        <p className="out-of-stock-text">Out of Stock</p>
+                                                    )}
+                                                </div>
+                                                <div className="cart-item-quantity">
+                                                    <button
+                                                        className="qty-btn"
+                                                        onClick={() => handleQuantityChange(item.id, -1)}
+                                                        disabled={qty <= 1 || isOutOfStock}
+                                                    >
+                                                        −
+                                                    </button>
+                                                    <span className="qty-display">{qty}</span>
+                                                    <button
+                                                        className="qty-btn"
+                                                        onClick={() => handleQuantityChange(item.id, 1)}
+                                                        disabled={qty >= stock || isOutOfStock}
+                                                    >
+                                                        +
+                                                    </button>
+                                                </div>
+                                                <div className="cart-item-total">
+                                                    <p>${(parseFloat(item.price_at_time) * qty).toFixed(2)}</p>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+
+                                {selectedItems.size > 0 && (
+                                    <div className="cart-summary">
+                                        <div className="summary-row">
+                                            <span>Subtotal ({selectedItems.size} items):</span>
+                                            <span className="summary-total">${calculateTotal().toFixed(2)}</span>
                                         </div>
                                     </div>
-                                );
-                            })}
-                        </div>
-
-                        {selectedItems.size > 0 && (
-                            <div className="cart-summary">
-                                <div className="summary-row">
-                                    <span>Subtotal ({selectedItems.size} items):</span>
-                                    <span className="summary-total">${calculateTotal().toFixed(2)}</span>
-                                </div>
+                                )}
                             </div>
-                        )}
-                    </>
-                )}
+                        </div>
+                    )}
+                </div>
             </div>
 
             {/* Checkout Modal */}
             {showCheckout && (
-                <div className="checkout-overlay" onClick={() => setShowCheckout(false)}>
-                    <div className="checkout-modal" onClick={(e) => e.stopPropagation()}>
-                        <button className="close-btn" onClick={() => setShowCheckout(false)}>×</button>
-                        <h2>Checkout</h2>
+                <div className="modal-overlay" onClick={() => setShowCheckout(false)}>
+                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2>Checkout</h2>
+                            <button 
+                                className="modal-close"
+                                onClick={() => setShowCheckout(false)}
+                            >
+                                ×
+                            </button>
+                        </div>
+                        <div className="modal-body">
 
                         <div className="checkout-section">
                             <h3>Delivery Mode</h3>
@@ -487,22 +504,40 @@ const Cart = () => {
                             </div>
                         </div>
 
-                        <button
-                            className="place-order-btn"
-                            onClick={handlePlaceOrder}
-                            disabled={loading}
-                        >
-                            {loading ? 'Processing...' : 'Place Order'}
-                        </button>
+                            <div className="modal-actions">
+                                <button
+                                    className="modal-btn secondary"
+                                    onClick={() => setShowCheckout(false)}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    className="modal-btn primary"
+                                    onClick={handlePlaceOrder}
+                                    disabled={loading}
+                                >
+                                    {loading ? 'Processing...' : 'Place Order'}
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}
 
             {/* Order Confirmation Dialog */}
             {showConfirmDialog && (
-                <div className="checkout-overlay" onClick={() => setShowConfirmDialog(false)}>
-                    <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
-                        <h2>Confirm Order</h2>
+                <div className="modal-overlay" onClick={() => setShowConfirmDialog(false)}>
+                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2>Confirm Order</h2>
+                            <button 
+                                className="modal-close"
+                                onClick={() => setShowConfirmDialog(false)}
+                            >
+                                ×
+                            </button>
+                        </div>
+                        <div className="modal-body">
                         <div className="confirm-details">
                             <p><strong>Items:</strong> {checkoutItems.length} item(s)</p>
                             <p><strong>Total:</strong> ${calculateTotal().toFixed(2)}</p>
@@ -521,21 +556,22 @@ const Cart = () => {
                             )}
                             <p><strong>Payment:</strong> {paymentMode === 'cod' ? 'Cash on Delivery' : 'Online Payment'}</p>
                         </div>
-                        <div className="confirm-actions">
-                            <button
-                                className="confirm-btn"
-                                onClick={confirmPlaceOrder}
-                                disabled={loading}
-                            >
-                                {loading ? 'Processing...' : 'Confirm Order'}
-                            </button>
-                            <button
-                                className="cancel-confirm-btn"
-                                onClick={() => setShowConfirmDialog(false)}
-                                disabled={loading}
-                            >
-                                Cancel
-                            </button>
+                            <div className="modal-actions">
+                                <button
+                                    className="modal-btn secondary"
+                                    onClick={() => setShowConfirmDialog(false)}
+                                    disabled={loading}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    className="modal-btn primary"
+                                    onClick={confirmPlaceOrder}
+                                    disabled={loading}
+                                >
+                                    {loading ? 'Processing...' : 'Confirm Order'}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

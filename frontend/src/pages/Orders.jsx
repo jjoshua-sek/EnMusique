@@ -107,75 +107,95 @@ const Orders = () => {
 
     return (
         <div className="orders-page">
-            <div className="orders-container">
-                <h1 className="orders-title">My Orders</h1>
-
-                {loading ? (
-                    <div className="orders-loading">
-                        <p>Loading orders...</p>
-                    </div>
-                ) : orders.length === 0 ? (
-                    <div className="orders-empty">
-                        <p>You have no orders yet.</p>
-                        <button onClick={() => navigate('/shop')} className="shop-btn">
-                            Start Shopping
-                        </button>
-                    </div>
-                ) : (
-                    <div className="orders-list">
-                        {orders.map((order) => (
-                            <div 
-                                key={order.id} 
-                                className="order-card"
-                                onClick={() => handleOrderClick(order)}
-                                style={{ cursor: 'pointer' }}
-                            >
-                                <div className="order-header">
-                                    <div className="order-info">
-                                        <h3>Order #{order.order_number}</h3>
-                                        <p className="order-date">{formatDate(order.created_at)}</p>
-                                    </div>
-                                    <div className="order-status-badges">
-                                        <span className={`status-badge status-${order.status}`}>
-                                            {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-                                        </span>
-                                        <span className={`payment-badge payment-${order.payment_status}`}>
-                                            {order.payment_status === 'paid' ? 'Paid' : order.payment_status === 'pending' ? 'Pending' : order.payment_status}
-                                        </span>
-                                    </div>
-                                </div>
-                                <div className="order-details">
-                                    <div className="order-detail-row">
-                                        <span className="detail-label">Total Amount:</span>
-                                        <span className="detail-value">${parseFloat(order.total_amount).toFixed(2)}</span>
-                                    </div>
-                                    <div className="order-detail-row">
-                                        <span className="detail-label">Delivery Mode:</span>
-                                        <span className="detail-value">
-                                            {order.delivery_mode === 'pickup' ? 'In-store Pickup' : order.delivery_mode === 'standard' ? 'Standard Delivery' : order.delivery_mode}
-                                        </span>
-                                    </div>
-                                    {order.delivery_address && (
-                                        <div className="order-detail-row">
-                                            <span className="detail-label">Delivery Address:</span>
-                                            <span className="detail-value">{order.delivery_address}</span>
+            <div className="orders-banner">
+                <h1 className="orders-banner-title">My Orders</h1>
+            </div>
+            
+            <div className="orders-content-wrapper">
+                <div className="orders-main-content">
+                    {loading ? (
+                        <div className="orders-loading">
+                            <p>Loading orders...</p>
+                        </div>
+                    ) : orders.length === 0 ? (
+                        <div className="orders-empty">
+                            <div className="orders-section">
+                                <h2 className="section-title">No Orders Yet</h2>
+                                <p className="empty-message">You have no orders yet.</p>
+                                <button onClick={() => navigate('/shop')} className="shop-btn">
+                                    Start Shopping
+                                </button>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="orders-body">
+                            <div className="orders-section">
+                                <h2 className="section-title">Order History</h2>
+                                <div className="orders-list">
+                                    {orders.map((order) => (
+                                        <div 
+                                            key={order.id} 
+                                            className="order-card"
+                                            onClick={() => handleOrderClick(order)}
+                                            style={{ cursor: 'pointer' }}
+                                        >
+                                            <div className="order-header">
+                                                <div className="order-info">
+                                                    <h3>Order #{order.order_number}</h3>
+                                                    <p className="order-date">{formatDate(order.created_at)}</p>
+                                                </div>
+                                                <div className="order-status-badges">
+                                                    <span className={`status-badge status-${order.status}`}>
+                                                        {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                                                    </span>
+                                                    <span className={`payment-badge payment-${order.payment_status}`}>
+                                                        {order.payment_status === 'paid' ? 'Paid' : order.payment_status === 'pending' ? 'Pending' : order.payment_status}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="order-details">
+                                                <div className="order-detail-row">
+                                                    <span className="detail-label">Total Amount:</span>
+                                                    <span className="detail-value">${parseFloat(order.total_amount).toFixed(2)}</span>
+                                                </div>
+                                                <div className="order-detail-row">
+                                                    <span className="detail-label">Delivery Mode:</span>
+                                                    <span className="detail-value">
+                                                        {order.delivery_mode === 'pickup' ? 'In-store Pickup' : order.delivery_mode === 'standard' ? 'Standard Delivery' : order.delivery_mode}
+                                                    </span>
+                                                </div>
+                                                {order.delivery_address && (
+                                                    <div className="order-detail-row">
+                                                        <span className="detail-label">Delivery Address:</span>
+                                                        <span className="detail-value">{order.delivery_address}</span>
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
-                                    )}
+                                    ))}
                                 </div>
                             </div>
-                        ))}
-                    </div>
-                )}
+                        </div>
+                    )}
+                </div>
             </div>
 
             {/* Order Preview Modal */}
             {selectedOrder && (
-                <div className="order-preview-overlay" onClick={() => setSelectedOrder(null)}>
-                    <div className="order-preview-modal" onClick={(e) => e.stopPropagation()}>
-                        <button className="preview-close-btn" onClick={() => setSelectedOrder(null)}>×</button>
-                        <h2>Order #{selectedOrder.order_number}</h2>
-                        
-                        <div className="preview-order-info">
+                <div className="modal-overlay" onClick={() => setSelectedOrder(null)}>
+                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2>Order #{selectedOrder.order_number}</h2>
+                            <button 
+                                className="modal-close"
+                                onClick={() => setSelectedOrder(null)}
+                            >
+                                ×
+                            </button>
+                        </div>
+                        <div className="modal-body">
+
+                            <div className="preview-order-info">
                             <div className="preview-info-row">
                                 <span className="preview-label">Order Date:</span>
                                 <span className="preview-value">{formatDate(selectedOrder.created_at)}</span>
@@ -241,15 +261,18 @@ const Orders = () => {
                             <span className="preview-total-value">${parseFloat(selectedOrder.total_amount).toFixed(2)}</span>
                         </div>
 
-                        {selectedOrder.status !== 'delivered' && (
-                            <button
-                                className="order-received-btn"
-                                onClick={handleOrderReceived}
-                                disabled={updatingStatus}
-                            >
-                                {updatingStatus ? 'Processing...' : 'Order Received'}
-                            </button>
-                        )}
+                            {selectedOrder.status !== 'delivered' && (
+                                <div className="modal-actions">
+                                    <button
+                                        className="modal-btn primary"
+                                        onClick={handleOrderReceived}
+                                        disabled={updatingStatus}
+                                    >
+                                        {updatingStatus ? 'Processing...' : 'Order Received'}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
             )}

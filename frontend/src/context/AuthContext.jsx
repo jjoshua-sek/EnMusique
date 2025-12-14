@@ -30,6 +30,24 @@ export const AuthProvider = ({ children }) => {
         localStorage.removeItem('user');
     };
 
+    const refreshUser = async () => {
+        if (!user?.id) return;
+        try {
+            const response = await fetch(`http://localhost:8800/users/${user.id}`, {
+                headers: {
+                    'user-id': user.id.toString()
+                }
+            });
+            if (response.ok) {
+                const updatedUser = await response.json();
+                setUser(updatedUser);
+                localStorage.setItem('user', JSON.stringify(updatedUser));
+            }
+        } catch (error) {
+            console.error('Error refreshing user:', error);
+        }
+    };
+
     const isAuthenticated = () => {
         return user !== null;
     };
@@ -46,6 +64,7 @@ export const AuthProvider = ({ children }) => {
         user,
         login,
         logout,
+        refreshUser,
         isAuthenticated,
         isAdmin,
         isUser,

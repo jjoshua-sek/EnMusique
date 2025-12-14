@@ -1008,15 +1008,181 @@ app.put("/users/:id/role", checkAdmin, (req, res) => {
     });
 });
 
-// Delete user (admin only)
-app.delete("/users/:id", checkAdmin, (req, res) => {
+// Update user profile (username, home address, password)
+app.put("/users/:id", (req, res) => {
     const userId = req.params.id;
-    const adminUserId = req.headers['user-id'] || req.body.userId;
+    const requestingUserId = req.headers['user-id'] || req.body.userId;
+    const { username, homeAddress, password } = req.body;
 
-    // Prevent admin from deleting themselves
-    if (adminUserId && parseInt(adminUserId) === parseInt(userId)) {
-        return res.status(400).json({ message: "You cannot delete your own account" });
+    // Users can only update their own profile
+    if (!requestingUserId || parseInt(requestingUserId) !== parseInt(userId)) {
+        return res.status(403).json({ message: "You can only update your own profile" });
     }
+
+    // Validate username if provided
+    if (username !== undefined) {
+        if (!username || username.trim().length === 0) {
+            return res.status(400).json({ message: "Username cannot be empty" });
+        }
+    }
+
+    // Validate password if provided
+    if (password !== undefined) {
+        if (!password || password.length < 6) {
+            return res.status(400).json({ message: "Password must be at least 6 characters long" });
+        }
+    }
+
+    // Check if username is already taken (if username is being updated)
+    if (username !== undefined) {
+        const checkUsernameQuery = "SELECT id FROM users WHERE username = ? AND id != ?";
+        db.query(checkUsernameQuery, [username.trim(), userId], (err, existingUser) => {
+            if (err) {
+                console.error("Database error checking username:", err);
+                return res.status(500).json({ message: "Failed to check username availability" });
+            }
+            if (existingUser.length > 0) {
+                return res.status(400).json({ message: "Username is already taken" });
+            }
+
+            // Proceed with update
+            performUpdate();
+        });
+    } else {
+        // No username check needed, proceed directly
+        performUpdate();
+    }
+
+    function performUpdate() {
+        // Build update query dynamically based on what fields are provided
+        const updates = [];
+        const values = [];
+
+        if (username !== undefined) {
+            updates.push("username = ?");
+            values.push(username.trim());
+        }
+
+        if (homeAddress !== undefined) {
+            updates.push("home_address = ?");
+            values.push(homeAddress.trim() || null);
+        }
+
+        if (password !== undefined) {
+            updates.push("password = ?");
+            values.push(password);
+        }
+
+        if (updates.length === 0) {
+            return res.status(400).json({ message: "No valid fields to update" });
+        }
+
+        values.push(userId);
+        const q = `UPDATE users SET ${updates.join(", ")} WHERE id = ?`;
+        
+        db.query(q, values, (err, data) => {
+            if (err) {
+                console.error("Database error updating user profile:", err);
+                return res.status(500).json({ message: "Failed to update profile", error: err });
+            }
+
+            if (data.affectedRows === 0) {
+                return res.status(404).json({ message: "User not found" });
+            }
+
+            // Get updated user info
+            const getUserQuery = "SELECT id, email, username, contact_number, home_address, role, created_at FROM users WHERE id = ?";
+            db.query(getUserQuery, [userId], (err, userData) => {
+                if (err) {
+                    console.error("Database error fetching updated user:", err);
+                    return res.status(500).json({ message: "Profile updated but failed to fetch updated data" });
+                }
+
+                // Log profile update
+                logAuditEvent(
+                    'profile_updated',
+                    userId,
+                    userId,
+                    userId,
+                    `Profile updated: ${username ? 'username' : ''} ${homeAddress !== undefined ? 'home address' : ''} ${password ? 'password' : ''}`,
+                    { userId, updatedFields: { username: !!username, homeAddress: homeAddress !== undefined, password: !!password } },
+                    req
+                );
+
+                return res.json(userData[0]);
+            });
+        });
+    }
+});
+
+// Deactivate user account (user can deactivate their own account)
+app.put("/users/:id/deactivate", (req, res) => {
+    const userId = req.params.id;
+    const requestingUserId = req.headers['user-id'] || req.body.userId;
+
+    // Users can only deactivate their own account
+    if (!requestingUserId || parseInt(requestingUserId) !== parseInt(userId)) {
+        return res.status(403).json({ message: "You can only deactivate your own account" });
+    }
+
+        // Check if active column exists, if not just mark as deleted with a flag
+        const q = "UPDATE users SET active = 0, deleted_at = NOW() WHERE id = ?";
+    db.query(q, [userId], (err, data) => {
+        if (err) {
+            console.error("Database error deactivating user:", err);
+            return res.status(500).json({ message: "Failed to deactivate account", error: err });
+        }
+
+        if (data.affectedRows === 0) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        // Log account deactivation
+        logAuditEvent(
+            'account_deactivated',
+            userId,
+            userId,
+            userId,
+            `Account deactivated by user`,
+            { userId },
+            req
+        );
+
+        return res.json({ message: "Account deactivated successfully" });
+    });
+});
+
+// Delete user account (user can delete their own account, admin can delete any)
+app.delete("/users/:id", (req, res) => {
+    const userId = req.params.id;
+    const requestingUserId = req.headers['user-id'] || req.body.userId;
+
+    if (!requestingUserId) {
+        return res.status(401).json({ message: "Authentication required" });
+    }
+
+    // Check if user is admin
+    const checkAdminQuery = "SELECT role FROM users WHERE id = ?";
+    db.query(checkAdminQuery, [requestingUserId], (err, adminData) => {
+        if (err) {
+            return res.status(500).json({ message: "Failed to verify permissions" });
+        }
+
+        if (!adminData || adminData.length === 0) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        const isAdmin = adminData[0].role === 'admin';
+
+        // Users can only delete their own account, admins can delete any account
+        if (!isAdmin && parseInt(requestingUserId) !== parseInt(userId)) {
+            return res.status(403).json({ message: "You can only delete your own account" });
+        }
+
+        // Prevent admin from deleting themselves
+        if (isAdmin && parseInt(requestingUserId) === parseInt(userId)) {
+            return res.status(400).json({ message: "You cannot delete your own account" });
+        }
 
     // Get user info before deletion for logging
     const getUserQuery = "SELECT email, username FROM users WHERE id = ?";
@@ -1040,9 +1206,10 @@ app.delete("/users/:id", checkAdmin, (req, res) => {
             }
 
             // Log user deletion
+            const logUserId = isAdmin ? requestingUserId : userId;
             logAuditEvent(
                 'user_deletion',
-                adminUserId,
+                logUserId,
                 userId,
                 userId,
                 `User deleted: ${userEmail} (${username})`,
@@ -1052,6 +1219,7 @@ app.delete("/users/:id", checkAdmin, (req, res) => {
 
             return res.json({ message: "User deleted successfully" });
         });
+    });
     });
 });
 
