@@ -1,16 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import axios from 'axios';
 import './Navbar.css';
 import vinyl from '../assets/images/pngimg.com - vinyl_PNG65.png';
 
 const Navbar = () => {
     const { user, logout, isAuthenticated, isAdmin } = useAuth();
     const { cartItems, cartCount } = useCart();
+    const navigate = useNavigate();
     const [showCartPreview, setShowCartPreview] = useState(false);
     const [showManagementDropdown, setShowManagementDropdown] = useState(false);
+    const [showProfileDropdown, setShowProfileDropdown] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchSuggestions, setSearchSuggestions] = useState([]);
+    const [showSuggestions, setShowSuggestions] = useState(false);
     const managementDropdownTimeoutRef = useRef(null);
+    const profileDropdownRef = useRef(null);
+    const searchTimeoutRef = useRef(null);
+    const searchRef = useRef(null);
 
     // Cleanup timeout on unmount
     useEffect(() => {
@@ -20,6 +29,79 @@ const Navbar = () => {
             }
         };
     }, []);
+
+    // Close profile dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target)) {
+                setShowProfileDropdown(false);
+            }
+            if (searchRef.current && !searchRef.current.contains(event.target)) {
+                setShowSuggestions(false);
+            }
+        };
+
+        if (showProfileDropdown || showSuggestions) {
+            document.addEventListener('mousedown', handleClickOutside);
+        }
+
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, [showProfileDropdown, showSuggestions]);
+
+    // Search functionality
+    useEffect(() => {
+        if (searchTimeoutRef.current) {
+            clearTimeout(searchTimeoutRef.current);
+        }
+
+        if (searchQuery.trim().length > 0) {
+            searchTimeoutRef.current = setTimeout(async () => {
+                try {
+                    const res = await axios.get(`http://localhost:8800/search?q=${encodeURIComponent(searchQuery)}`);
+                    const allSuggestions = [
+                        ...res.data.albums.map(item => ({ ...item, type: 'album' })),
+                        ...res.data.instruments.map(item => ({ ...item, type: 'instrument' }))
+                    ];
+                    setSearchSuggestions(allSuggestions);
+                    setShowSuggestions(true);
+                } catch (err) {
+                    console.error('Error fetching search suggestions:', err);
+                    setSearchSuggestions([]);
+                }
+            }, 300); // Debounce search
+        } else {
+            setSearchSuggestions([]);
+            setShowSuggestions(false);
+        }
+
+        return () => {
+            if (searchTimeoutRef.current) {
+                clearTimeout(searchTimeoutRef.current);
+            }
+        };
+    }, [searchQuery]);
+
+    const handleSearchSubmit = (e) => {
+        e.preventDefault();
+        if (searchQuery.trim().length > 0) {
+            setShowSuggestions(false);
+            navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
+            setSearchQuery('');
+        }
+    };
+
+    const handleSuggestionClick = (item) => {
+        setShowSuggestions(false);
+        setSearchQuery('');
+        // Pass the item type and id to help the shop page navigate correctly
+        if (item.type === 'instrument') {
+            navigate(`/shop?search=${encodeURIComponent(item.name)}&type=instrument&id=${item.id}`);
+        } else {
+            navigate(`/shop?search=${encodeURIComponent(item.name)}&type=album`);
+        }
+    };
 
     const handleLogout = () => {
         logout();
@@ -39,8 +121,47 @@ const Navbar = () => {
                 <img src={vinyl} alt="logo" className="navbar-logo" />
                 <span className="navbar-title">EN MUSIQUE</span>
             </Link>
-            <div className="navbar-center">
-                <input type="text" placeholder="Search..." className="search-input" />
+            <div className="navbar-center" ref={searchRef}>
+                <form onSubmit={handleSearchSubmit} className="search-form">
+                    <input 
+                        type="text" 
+                        placeholder="Search..." 
+                        className="search-input"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onFocus={() => {
+                            if (searchSuggestions.length > 0) {
+                                setShowSuggestions(true);
+                            }
+                        }}
+                    />
+                    {showSuggestions && searchSuggestions.length > 0 && (
+                        <div className="search-suggestions">
+                            {searchSuggestions.map((item, index) => (
+                                <div
+                                    key={`${item.type}-${item.id}`}
+                                    className="search-suggestion-item"
+                                    onClick={() => handleSuggestionClick(item)}
+                                >
+                                    <div className="suggestion-image">
+                                        <img 
+                                            src={item.type === 'album' 
+                                                ? `http://localhost:8800/albumCovers/${item.image}`
+                                                : `http://localhost:8800/instrumentImages/${item.image}`
+                                            }
+                                            alt={item.name}
+                                        />
+                                    </div>
+                                    <div className="suggestion-details">
+                                        <p className="suggestion-name">{item.name}</p>
+                                        <p className="suggestion-type">{item.type === 'album' ? 'Album' : item.type === 'instrument' ? 'Instrument' : item.type}</p>
+                                        <p className="suggestion-price">${parseFloat(item.price).toFixed(2)}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </form>
             </div>
             <div className="navbar-right">
                 <Link to="/shop" className="navbar-link">BROWSE</Link>
@@ -73,20 +194,29 @@ const Navbar = () => {
                                     </div>
                                 ) : (
                                     <>
-                                        {cartItems.slice(0, 5).map((item) => (
-                                            <div key={item.id} className="cart-preview-item">
-                                                <img 
-                                                    src={`http://localhost:8800/albumCovers/${item.image}`} 
-                                                    alt={item.prod_name}
-                                                    className="cart-preview-item-image"
-                                                />
-                                                <div className="cart-preview-item-details">
-                                                    <p className="cart-preview-item-name">{item.prod_name}</p>
-                                                    <p className="cart-preview-item-quantity">Qty: {item.quantity}</p>
-                                                    <p className="cart-preview-item-price">${(item.price_at_time * item.quantity).toFixed(2)}</p>
+                                        {cartItems.slice(0, 5).map((item) => {
+                                            // Determine if item is an album or instrument
+                                            const isAlbum = item.album_id !== null && item.album_id !== undefined;
+                                            const itemImage = isAlbum 
+                                                ? `http://localhost:8800/albumCovers/${item.image}` 
+                                                : `http://localhost:8800/instrumentImages/${item.instrument_image}`;
+                                            const itemName = isAlbum ? item.prod_name : item.instrument_name;
+                                            
+                                            return (
+                                                <div key={item.id} className="cart-preview-item">
+                                                    <img 
+                                                        src={itemImage}
+                                                        alt={itemName}
+                                                        className="cart-preview-item-image"
+                                                    />
+                                                    <div className="cart-preview-item-details">
+                                                        <p className="cart-preview-item-name">{itemName}</p>
+                                                        <p className="cart-preview-item-quantity">Qty: {item.quantity}</p>
+                                                        <p className="cart-preview-item-price">${(parseFloat(item.price_at_time) * item.quantity).toFixed(2)}</p>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        ))}
+                                            );
+                                        })}
                                         {cartItems.length > 5 && (
                                             <div className="cart-preview-more">
                                                 <p>+{cartItems.length - 5} more item{cartItems.length - 5 !== 1 ? 's' : ''}</p>
@@ -176,12 +306,35 @@ const Navbar = () => {
                                 )}
                             </div>
                         )}
-                        <Link 
-                            to="/profile"
-                            className={`navbar-link navbar-user-name ${isAdmin() ? 'navbar-user-name-admin' : ''}`}
+                        <div
+                            className="profile-dropdown-container"
+                            ref={profileDropdownRef}
                         >
-                            {user?.username || user?.email}
-                        </Link>
+                            <button 
+                                className={`navbar-link navbar-user-name ${isAdmin() ? 'navbar-user-name-admin' : ''}`}
+                                onClick={() => setShowProfileDropdown(!showProfileDropdown)}
+                            >
+                                {user?.username || user?.email}
+                            </button>
+                            {showProfileDropdown && (
+                                <div className="profile-dropdown">
+                                    <Link
+                                        to="/profile"
+                                        className="profile-dropdown-item"
+                                        onClick={() => setShowProfileDropdown(false)}
+                                    >
+                                        Profile
+                                    </Link>
+                                    <Link
+                                        to="/orders"
+                                        className="profile-dropdown-item"
+                                        onClick={() => setShowProfileDropdown(false)}
+                                    >
+                                        Orders
+                                    </Link>
+                                </div>
+                            )}
+                        </div>
                         <button onClick={handleLogout} className="navbar-link navbar-logout-btn">
                             LOGOUT
                         </button>

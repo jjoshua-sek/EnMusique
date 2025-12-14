@@ -1320,6 +1320,253 @@ app.get("/audit-logs/stats", checkAdmin, (req, res) => {
     });
 });
 
+// Get all orders (admin only)
+app.get("/orders", checkAdmin, (req, res) => {
+    const q = `
+        SELECT 
+            o.id,
+            o.order_number,
+            o.user_id,
+            o.total_amount,
+            o.delivery_mode,
+            o.delivery_address,
+            o.payment_status,
+            o.status,
+            o.created_at,
+            u.username,
+            u.email
+        FROM orders o
+        LEFT JOIN users u ON o.user_id = u.id
+        ORDER BY o.created_at DESC
+    `;
+
+    db.query(q, (err, data) => {
+        if (err) {
+            console.error("Database error fetching orders:", err);
+            // If table doesn't exist, return empty array instead of error
+            if (err.code === 'ER_NO_SUCH_TABLE' || err.code === '42S02') {
+                return res.json([]);
+            }
+            return res.status(500).json({ message: "Failed to fetch orders", error: err.message });
+        }
+        return res.json(data);
+    });
+});
+
+// Search products (albums and instruments)
+app.get("/search", (req, res) => {
+    const { q } = req.query;
+
+    if (!q || q.trim().length === 0) {
+        return res.json({ albums: [], instruments: [] });
+    }
+
+    const searchTerm = `%${q.trim()}%`;
+
+    // Search albums
+    const albumQuery = `
+        SELECT 
+            id,
+            prod_name as name,
+            image,
+            price,
+            genre,
+            'album' as type
+        FROM albums
+        WHERE prod_name LIKE ? OR genre LIKE ? OR prod_description LIKE ?
+        LIMIT 10
+    `;
+
+    // Search instruments
+    const instrumentQuery = `
+        SELECT 
+            id,
+            name,
+            image,
+            price,
+            type,
+            'instrument' as type
+        FROM instruments
+        WHERE name LIKE ? OR description LIKE ? OR type LIKE ?
+        LIMIT 10
+    `;
+
+    db.query(albumQuery, [searchTerm, searchTerm, searchTerm], (err, albumResults) => {
+        if (err) {
+            console.error("Database error searching albums:", err);
+            albumResults = [];
+        }
+
+        db.query(instrumentQuery, [searchTerm, searchTerm, searchTerm], (err, instrumentResults) => {
+            if (err) {
+                console.error("Database error searching instruments:", err);
+                instrumentResults = [];
+            }
+
+            return res.json({
+                albums: albumResults || [],
+                instruments: instrumentResults || []
+            });
+        });
+    });
+});
+
+// Get user's own orders
+app.get("/orders/user/:userId", (req, res) => {
+    const userId = req.params.userId;
+    const requestingUserId = req.headers['user-id'];
+
+    // Users can only view their own orders
+    if (!requestingUserId || parseInt(requestingUserId) !== parseInt(userId)) {
+        return res.status(403).json({ message: "Access denied. You can only view your own orders." });
+    }
+
+    const q = `
+        SELECT 
+            o.id,
+            o.order_number,
+            o.user_id,
+            o.total_amount,
+            o.delivery_mode,
+            o.delivery_address,
+            o.payment_status,
+            o.status,
+            o.created_at
+        FROM orders o
+        WHERE o.user_id = ?
+        ORDER BY o.created_at DESC
+    `;
+
+    db.query(q, [userId], (err, data) => {
+        if (err) {
+            console.error("Database error fetching user orders:", err);
+            // If table doesn't exist, return empty array instead of error
+            if (err.code === 'ER_NO_SUCH_TABLE' || err.code === '42S02') {
+                return res.json([]);
+            }
+            return res.status(500).json({ message: "Failed to fetch orders", error: err.message });
+        }
+        return res.json(data);
+    });
+});
+
+// Get order items for a specific order
+app.get("/orders/:orderId/items", (req, res) => {
+    const orderId = req.params.orderId;
+    const userId = req.headers['user-id'];
+
+    if (!userId) {
+        return res.status(401).json({ message: "User ID is required" });
+    }
+
+    // First verify the order belongs to the user
+    const verifyQuery = "SELECT user_id FROM orders WHERE id = ?";
+    db.query(verifyQuery, [orderId], (err, orderData) => {
+        if (err) {
+            console.error("Database error verifying order:", err);
+            return res.status(500).json({ message: "Failed to verify order", error: err.message });
+        }
+
+        if (orderData.length === 0) {
+            return res.status(404).json({ message: "Order not found" });
+        }
+
+        if (parseInt(orderData[0].user_id) !== parseInt(userId)) {
+            return res.status(403).json({ message: "Access denied. You can only view your own orders." });
+        }
+
+        // Get order items (both albums and instruments)
+        const q = `
+            SELECT 
+                oi.id,
+                oi.order_id,
+                oi.album_id,
+                oi.instrument_id,
+                oi.quantity,
+                oi.price_at_purchase,
+                oi.subtotal,
+                a.prod_name as album_name,
+                a.image as album_image,
+                i.name as instrument_name,
+                i.image as instrument_image
+            FROM order_items oi
+            LEFT JOIN albums a ON oi.album_id = a.id
+            LEFT JOIN instruments i ON oi.instrument_id = i.id
+            WHERE oi.order_id = ?
+        `;
+
+        db.query(q, [orderId], (err, data) => {
+            if (err) {
+                console.error("Database error fetching order items:", err);
+                return res.status(500).json({ message: "Failed to fetch order items", error: err.message });
+            }
+            return res.json(data);
+        });
+    });
+});
+
+// Update order status (mark as received)
+app.put("/orders/:orderId/status", (req, res) => {
+    const orderId = req.params.orderId;
+    const { status } = req.body;
+    const userId = req.headers['user-id'];
+
+    if (!userId) {
+        return res.status(401).json({ message: "User ID is required" });
+    }
+
+    if (!status) {
+        return res.status(400).json({ message: "Status is required" });
+    }
+
+    // Verify the order belongs to the user
+    const verifyQuery = "SELECT user_id, status as current_status FROM orders WHERE id = ?";
+    db.query(verifyQuery, [orderId], (err, orderData) => {
+        if (err) {
+            console.error("Database error verifying order:", err);
+            return res.status(500).json({ message: "Failed to verify order", error: err.message });
+        }
+
+        if (orderData.length === 0) {
+            return res.status(404).json({ message: "Order not found" });
+        }
+
+        if (parseInt(orderData[0].user_id) !== parseInt(userId)) {
+            return res.status(403).json({ message: "Access denied. You can only update your own orders." });
+        }
+
+        const oldStatus = orderData[0].current_status;
+
+        // Update order status
+        const updateQuery = "UPDATE orders SET status = ? WHERE id = ?";
+        db.query(updateQuery, [status, orderId], (err, updateResult) => {
+            if (err) {
+                console.error("Database error updating order status:", err);
+                return res.status(500).json({ message: "Failed to update order status", error: err.message });
+            }
+
+            // Log the status change in order_log
+            const logQuery = `
+                INSERT INTO order_log (order_id, user_id, old_status, new_status, changed_by_user_id, notes)
+                VALUES (?, ?, ?, ?, ?, ?)
+            `;
+            const notes = status === 'delivered' ? 'Order marked as received by user' : `Status changed to ${status}`;
+            db.query(logQuery, [orderId, userId, oldStatus, status, userId, notes], (err, logResult) => {
+                if (err) {
+                    console.error("Database error logging order status change:", err);
+                    // Don't fail the update if logging fails
+                }
+            });
+
+            return res.json({ 
+                message: "Order status updated successfully",
+                orderId: orderId,
+                newStatus: status
+            });
+        });
+    });
+});
+
 app.listen(8800, ()=>{
     console.log("connected to backend")
 })

@@ -101,7 +101,11 @@ const Shop = () => {
     const [startX, setStartX] = useState(0);
     const [scrollLeft, setScrollLeft] = useState(0);
     const [searchParams, setSearchParams] = useSearchParams();
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchType, setSearchType] = useState(null); // 'album' or 'instrument' or null
+    const [searchItemId, setSearchItemId] = useState(null); // For specific instrument/album
     const section2Ref = React.useRef(null);
+    const section3Ref = React.useRef(null);
     const [guitarRevealed, setGuitarRevealed] = useState(false);
     const [pianoRevealed, setPianoRevealed] = useState(false);
     const [selectedInstrumentType, setSelectedInstrumentType] = useState(null); // 'guitar' or 'piano'
@@ -428,17 +432,32 @@ const Shop = () => {
         return Array.from(genreSet).sort();
     }, [albums]);
 
-    // Filter albums by selected genre
+    // Filter albums by selected genre and search query
     const filteredAlbums = React.useMemo(() => {
-        if (selectedGenre === 'all') {
-            return albums;
+        let filtered = albums;
+
+        // Apply genre filter
+        if (selectedGenre !== 'all') {
+            filtered = filtered.filter(album => {
+                if (!album.genre) return false;
+                const albumGenres = album.genre.split(',').map(g => g.trim());
+                return albumGenres.includes(selectedGenre);
+            });
         }
-        return albums.filter(album => {
-            if (!album.genre) return false;
-            const albumGenres = album.genre.split(',').map(g => g.trim());
-            return albumGenres.includes(selectedGenre);
-        });
-    }, [albums, selectedGenre]);
+
+        // Apply search query filter - only if search type is 'album' or null (general search)
+        if (searchQuery.trim().length > 0 && (searchType === 'album' || searchType === null)) {
+            const query = searchQuery.toLowerCase().trim();
+            filtered = filtered.filter(album => {
+                const nameMatch = album.prod_name?.toLowerCase().includes(query);
+                const genreMatch = album.genre?.toLowerCase().includes(query);
+                const descMatch = album.prod_description?.toLowerCase().includes(query);
+                return nameMatch || genreMatch || descMatch;
+            });
+        }
+
+        return filtered;
+    }, [albums, selectedGenre, searchQuery, searchType]);
 
     // Drag scrolling handlers
     const dragStartPos = React.useRef({ x: 0, y: 0 });
@@ -502,12 +521,39 @@ const Shop = () => {
         setMaxPrice('');
     };
 
-    // Filter instruments by price range
+    // Helper function to scroll to a specific instrument card
+    const scrollToInstrumentCard = (instrumentId) => {
+        const instrumentCard = document.querySelector(`[data-instrument-id="${instrumentId}"]`);
+        if (instrumentCard) {
+            instrumentCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            // Highlight the card briefly
+            instrumentCard.style.transition = 'box-shadow 0.3s ease';
+            instrumentCard.style.boxShadow = '0 0 20px rgba(55, 199, 44, 0.8)';
+            setTimeout(() => {
+                instrumentCard.style.boxShadow = '';
+            }, 2000);
+        }
+    };
+
+    // Filter instruments by price range and search query
     const filteredInstruments = instruments.filter(instrument => {
+        // Price filter
         const price = parseFloat(instrument.price);
         const min = minPrice ? parseFloat(minPrice) : 0;
         const max = maxPrice ? parseFloat(maxPrice) : Infinity;
-        return price >= min && price <= max;
+        const priceMatch = price >= min && price <= max;
+
+        // Search query filter - only if search type is 'instrument' or null (general search)
+        if (searchQuery.trim().length > 0 && (searchType === 'instrument' || searchType === null)) {
+            const query = searchQuery.toLowerCase().trim();
+            const nameMatch = instrument.name?.toLowerCase().includes(query);
+            const typeMatch = instrument.type?.toLowerCase().includes(query);
+            const descMatch = instrument.description?.toLowerCase().includes(query);
+            const searchMatch = nameMatch || typeMatch || descMatch;
+            return priceMatch && searchMatch;
+        }
+
+        return priceMatch;
     });
 
     // Pagination
@@ -516,6 +562,105 @@ const Shop = () => {
     const startIndex = (currentInstrumentPage - 1) * instrumentsPerPage;
     const endIndex = startIndex + instrumentsPerPage;
     const paginatedInstruments = filteredInstruments.slice(startIndex, endIndex);
+
+    // Handle search query from URL
+    useEffect(() => {
+        const searchParam = searchParams.get('search');
+        const typeParam = searchParams.get('type');
+        const idParam = searchParams.get('id');
+        
+        if (searchParam) {
+            setSearchQuery(searchParam);
+            setSearchType(typeParam); // 'album', 'instrument', or null
+            setSearchItemId(idParam ? parseInt(idParam) : null);
+            
+            // If it's an instrument search, fetch the instrument to get its type
+            if (typeParam === 'instrument') {
+                if (idParam) {
+                    // Fetch all instruments to find the one with matching ID and get its type
+                    fetch(`http://localhost:8800/instruments`)
+                        .then(res => res.json())
+                        .then(allInstruments => {
+                            const targetInstrument = allInstruments.find(inst => inst.id === parseInt(idParam));
+                            if (targetInstrument && targetInstrument.type) {
+                                setSelectedInstrumentType(targetInstrument.type);
+                            }
+                        })
+                        .catch(err => console.error('Error fetching instrument:', err));
+                } else {
+                    // No ID, but we have a search query - try to find matching instruments
+                    fetch(`http://localhost:8800/search?q=${encodeURIComponent(searchParam)}`)
+                        .then(res => res.json())
+                        .then(data => {
+                            const firstInstrument = data.instruments && data.instruments[0];
+                            if (firstInstrument && firstInstrument.type) {
+                                setSelectedInstrumentType(firstInstrument.type);
+                            }
+                        })
+                        .catch(err => console.error('Error searching instruments:', err));
+                }
+            }
+        } else {
+            // Clear search when no search param
+            setSearchQuery('');
+            setSearchType(null);
+            setSearchItemId(null);
+        }
+    }, [searchParams]);
+
+    // Handle scrolling and navigation after search state is set
+    useEffect(() => {
+        if (!searchQuery) return;
+        
+        // Check if search results include instruments
+        const hasInstrumentResults = filteredInstruments.length > 0;
+        const hasAlbumResults = filteredAlbums.length > 0;
+        
+        // Wait for data to load, then scroll to appropriate section
+        setTimeout(() => {
+            if (searchType === 'instrument' || (hasInstrumentResults && searchType !== 'album')) {
+                // Instruments found - prioritize section 3, select instrument type and scroll to it
+                const targetInstrument = searchItemId 
+                    ? filteredInstruments.find(inst => inst.id === searchItemId) || filteredInstruments[0]
+                    : filteredInstruments[0];
+                    
+                if (targetInstrument && targetInstrument.type) {
+                    // Make sure instrument type is set (in case it wasn't set yet)
+                    if (selectedInstrumentType !== targetInstrument.type) {
+                        setSelectedInstrumentType(targetInstrument.type);
+                    }
+                    // Scroll to section 3 after a delay to allow state update
+                    setTimeout(() => {
+                        if (section3Ref.current) {
+                            section3Ref.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                        // Try to scroll to the specific instrument card after a longer delay
+                        setTimeout(() => {
+                            // First, make sure we're on the right page if pagination is involved
+                            const instrumentIndex = filteredInstruments.findIndex(inst => inst.id === targetInstrument.id);
+                            if (instrumentIndex >= 0) {
+                                const targetPage = Math.floor(instrumentIndex / instrumentsPerPage) + 1;
+                                if (targetPage !== currentInstrumentPage) {
+                                    setCurrentInstrumentPage(targetPage);
+                                    // Wait for page to update before scrolling
+                                    setTimeout(() => {
+                                        scrollToInstrumentCard(targetInstrument.id);
+                                    }, 500);
+                                } else {
+                                    scrollToInstrumentCard(targetInstrument.id);
+                                }
+                            }
+                        }, 1000);
+                    }, 500); // Increased delay to allow instruments to load
+                }
+            } else if (searchType === 'album' || (hasAlbumResults && !hasInstrumentResults)) {
+                // Only albums found - scroll to section 2
+                if (section2Ref.current) {
+                    section2Ref.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+        }, 1000); // Increased delay to ensure data is loaded
+    }, [searchQuery, searchType, searchItemId, filteredAlbums, filteredInstruments, currentInstrumentPage, instrumentsPerPage, selectedInstrumentType]);
 
     // Reset to page 1 when filters change
     useEffect(() => {
@@ -904,7 +1049,14 @@ const Shop = () => {
                         >
                             {filteredAlbums.length === 0 ? (
                                 <div className="no-albums">
-                                    <p>No albums found{selectedGenre !== 'all' ? ` in ${selectedGenre}` : ''}.</p>
+                                    <p>
+                                        {searchQuery && searchType === 'instrument'
+                                            ? '' // Don't show message for instrument searches
+                                            : searchQuery && (searchType === 'album' || searchType === null)
+                                            ? `No albums found matching "${searchQuery}"${selectedGenre !== 'all' ? ` in ${selectedGenre}` : ''}.`
+                                            : `No albums found${selectedGenre !== 'all' ? ` in ${selectedGenre}` : ''}.`
+                                        }
+                                    </p>
                                 </div>
                             ) : (
                                 filteredAlbums.map((album) => (
@@ -954,6 +1106,7 @@ const Shop = () => {
 
             {/* Section 3: Instruments */}
             <section 
+                ref={section3Ref}
                 className={`shop-section section-3 ${
                     selectedInstrumentType === 'guitar' ? 'guitar-selected' : 
                     selectedInstrumentType === 'piano' ? 'piano-selected' : ''
@@ -1184,7 +1337,7 @@ const Shop = () => {
 
                 {!selectedInstrumentType && (
                     <div className="choose-text-container">
-                        <h1 className="choose-text">CHOOSE</h1>
+                        <h1 className="choose-text">CHOOSE YOUR PARTNER <br /> IN MUSIQUE</h1>
                     </div>
                 )}
                 {selectedInstrumentType && (
@@ -1239,13 +1392,19 @@ const Shop = () => {
                             </div>
                         ) : filteredInstruments.length === 0 ? (
                             <div className="no-instruments">
-                                <p>No instruments available{minPrice || maxPrice ? ' in this price range' : ''}.</p>
+                                <p>
+                                    {searchQuery 
+                                        ? `No instruments found matching "${searchQuery}"${minPrice || maxPrice ? ' in this price range' : ''}.`
+                                        : `No instruments available${minPrice || maxPrice ? ' in this price range' : ''}.`
+                                    }
+                                </p>
                             </div>
                         ) : (
                             <div className="instruments-grid">
                                 {paginatedInstruments.map((instrument) => (
                                     <div 
                                         key={instrument.id} 
+                                        data-instrument-id={instrument.id}
                                         className="instrument-card"
                                         onClick={() => setSelectedInstrument(instrument)}
                                     >

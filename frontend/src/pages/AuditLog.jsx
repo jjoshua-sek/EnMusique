@@ -9,6 +9,8 @@ const AuditLog = () => {
     const navigate = useNavigate();
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [orders, setOrders] = useState([]);
+    const [ordersLoading, setOrdersLoading] = useState(true);
     const [stats, setStats] = useState([]);
     const [filters, setFilters] = useState({
         actionType: '',
@@ -66,12 +68,30 @@ const AuditLog = () => {
         }
     }, [user?.id]);
 
+    const fetchOrders = useCallback(async () => {
+        try {
+            setOrdersLoading(true);
+            const res = await axios.get('http://localhost:8800/orders', {
+                headers: {
+                    'user-id': user?.id
+                }
+            });
+            setOrders(res.data);
+        } catch (err) {
+            console.error('Error fetching orders:', err);
+            alert(err.response?.data?.message || 'Failed to fetch orders');
+        } finally {
+            setOrdersLoading(false);
+        }
+    }, [user?.id]);
+
     useEffect(() => {
         if (isAdmin()) {
             fetchLogs();
             fetchStats();
+            fetchOrders();
         }
-    }, [isAdmin, fetchLogs, fetchStats]);
+    }, [isAdmin, fetchLogs, fetchStats, fetchOrders]);
 
     const handleFilterChange = (e) => {
         const { name, value } = e.target;
@@ -269,6 +289,74 @@ const AuditLog = () => {
                 >
                     Next
                 </button>
+            </div>
+
+            {/* Order Log Section */}
+            <div className="order-log-section">
+                <div className="audit-log-header">
+                    <h1>Order Log</h1>
+                </div>
+
+                {ordersLoading ? (
+                    <div className="audit-logs-table-container">
+                        <p>Loading orders...</p>
+                    </div>
+                ) : (
+                    <div className="audit-logs-table-container">
+                        <table className="audit-logs-table">
+                            <thead>
+                                <tr>
+                                    <th>Order ID</th>
+                                    <th>Order Number</th>
+                                    <th>User</th>
+                                    <th>Total Amount</th>
+                                    <th>Delivery Mode</th>
+                                    <th>Payment Status</th>
+                                    <th>Status</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {orders.length === 0 ? (
+                                    <tr>
+                                        <td colSpan="8" className="no-logs">No orders found</td>
+                                    </tr>
+                                ) : (
+                                    orders.map((order) => (
+                                        <tr key={order.id}>
+                                            <td>{order.id}</td>
+                                            <td>{order.order_number}</td>
+                                            <td>
+                                                {order.username ? (
+                                                    <span>{order.username}<br /><small>({order.email})</small><br /><small>ID: {order.user_id}</small></span>
+                                                ) : (
+                                                    <span>User ID: {order.user_id}</span>
+                                                )}
+                                            </td>
+                                            <td>${parseFloat(order.total_amount).toFixed(2)}</td>
+                                            <td>
+                                                <span className={`delivery-badge delivery-${order.delivery_mode}`}>
+                                                    {order.delivery_mode === 'pickup' ? 'Pickup' : order.delivery_mode === 'standard' ? 'Standard Delivery' : order.delivery_mode}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span className={`payment-badge payment-${order.payment_status}`}>
+                                                    {order.payment_status === 'paid' ? 'Paid' : order.payment_status === 'pending' ? 'Pending' : order.payment_status}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span className={`status-badge status-${order.status}`}>
+                                                    {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                                                </span>
+                                            </td>
+                                            <td>{formatDate(order.created_at)}</td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </div>
         </div>
     );

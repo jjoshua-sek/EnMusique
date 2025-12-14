@@ -37,13 +37,105 @@
     flex-grow: 1;
     display: flex;
     justify-content: center;
+    position: relative;
+}
+
+.search-form {
+    width: 50%;
+    position: relative;
 }
 
 .search-input {
-    width: 50%;
-    padding: 8px;
+    width: 100%;
+    padding: 8px 12px;
     border-radius: 5px;
     border: none;
+    font-size: 0.9rem;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    box-sizing: border-box;
+}
+
+.search-input:focus {
+    outline: 2px solid #37C72C;
+    outline-offset: -2px;
+}
+
+.search-suggestions {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    right: 0;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    max-height: 400px;
+    overflow-y: auto;
+    z-index: 1001;
+    margin-top: 5px;
+}
+
+.search-suggestion-item {
+    display: flex;
+    gap: 12px;
+    padding: 12px;
+    cursor: pointer;
+    border-bottom: 1px solid #f0f0f0;
+    transition: background-color 0.2s;
+    align-items: center;
+}
+
+.search-suggestion-item:last-child {
+    border-bottom: none;
+}
+
+.search-suggestion-item:hover {
+    background-color: #f8f8f8;
+}
+
+.suggestion-image {
+    width: 50px;
+    height: 50px;
+    flex-shrink: 0;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #f0f0f0;
+}
+
+.suggestion-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.suggestion-details {
+    flex: 1;
+    min-width: 0;
+}
+
+.suggestion-name {
+    font-weight: 600;
+    color: #020202;
+    margin: 0 0 4px 0;
+    font-size: 0.9rem;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.suggestion-type {
+    font-size: 0.8rem;
+    color: #666;
+    margin: 0 0 4px 0;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.suggestion-price {
+    font-size: 0.9rem;
+    color: #37C72C;
+    font-weight: 600;
+    margin: 0;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
 .navbar-right {
@@ -120,6 +212,8 @@
     cursor: pointer;
     text-decoration: none;
     transition: all 0.3s ease;
+    background: none;
+    font-size: inherit;
 }
 
 .navbar-user-name:hover {
@@ -466,6 +560,84 @@
 }
 
 .management-dropdown-item:hover {
+    background-color: #f8f8f8;
+    color: #37C72C;
+}
+
+/* Profile Dropdown */
+.profile-dropdown-container {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+/* Extend hover area to bridge gap */
+.profile-dropdown-container::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 0;
+    width: 100px;
+    height: 10px;
+    background: transparent;
+    z-index: 999;
+}
+
+.profile-dropdown {
+    position: absolute;
+    top: calc(100% + 2px);
+    right: 0;
+    background-color: white;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    overflow: hidden;
+    animation: slideDown 0.2s ease-out;
+    min-width: 150px;
+    padding-top: 8px;
+}
+
+/* Add a bridge to connect button and dropdown - extends upward to catch hover */
+.profile-dropdown::before {
+    content: '';
+    position: absolute;
+    top: -10px;
+    right: 0;
+    width: 100%;
+    height: 10px;
+    background: transparent;
+    z-index: 1001;
+}
+
+.profile-dropdown::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    right: 20px;
+    width: 0;
+    height: 0;
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+    border-bottom: 8px solid white;
+    z-index: 1001;
+}
+
+.profile-dropdown-item {
+    display: block;
+    padding: 12px 20px;
+    color: #020202;
+    text-decoration: none;
+    font-size: 0.9em;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    transition: background-color 0.2s ease;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.profile-dropdown-item:last-child {
+    border-bottom: none;
+}
+
+.profile-dropdown-item:hover {
     background-color: #f8f8f8;
     color: #37C72C;
 }

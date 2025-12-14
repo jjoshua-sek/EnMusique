@@ -1,0 +1,259 @@
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import './Orders.css';
+
+const Orders = () => {
+    const { user, isAuthenticated } = useAuth();
+    const navigate = useNavigate();
+    const [orders, setOrders] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [selectedOrder, setSelectedOrder] = useState(null);
+    const [orderItems, setOrderItems] = useState([]);
+    const [loadingItems, setLoadingItems] = useState(false);
+    const [updatingStatus, setUpdatingStatus] = useState(false);
+
+    useEffect(() => {
+        if (!isAuthenticated()) {
+            navigate('/login');
+            return;
+        }
+
+        fetchOrders();
+    }, [isAuthenticated, navigate, user?.id]);
+
+    const fetchOrders = async () => {
+        try {
+            setLoading(true);
+            const res = await axios.get(`http://localhost:8800/orders/user/${user?.id}`, {
+                headers: {
+                    'user-id': user?.id
+                }
+            });
+            setOrders(res.data);
+        } catch (err) {
+            console.error('Error fetching orders:', err);
+            alert(err.response?.data?.message || 'Failed to fetch orders');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const formatDate = (dateString) => {
+        const date = new Date(dateString);
+        return date.toLocaleString();
+    };
+
+    const handleOrderClick = async (order) => {
+        setSelectedOrder(order);
+        setLoadingItems(true);
+        try {
+            const res = await axios.get(`http://localhost:8800/orders/${order.id}/items`, {
+                headers: {
+                    'user-id': user?.id
+                }
+            });
+            setOrderItems(res.data);
+        } catch (err) {
+            console.error('Error fetching order items:', err);
+            alert(err.response?.data?.message || 'Failed to fetch order items');
+        } finally {
+            setLoadingItems(false);
+        }
+    };
+
+    const handleOrderReceived = async () => {
+        if (!selectedOrder) return;
+
+        if (!window.confirm('Mark this order as received?')) {
+            return;
+        }
+
+        setUpdatingStatus(true);
+        try {
+            await axios.put(`http://localhost:8800/orders/${selectedOrder.id}/status`, {
+                status: 'delivered'
+            }, {
+                headers: {
+                    'user-id': user?.id
+                }
+            });
+            
+            // Update the order in the list
+            setOrders(prevOrders => 
+                prevOrders.map(order => 
+                    order.id === selectedOrder.id 
+                        ? { ...order, status: 'delivered' }
+                        : order
+                )
+            );
+            
+            setSelectedOrder({ ...selectedOrder, status: 'delivered' });
+            alert('Order marked as received!');
+        } catch (err) {
+            console.error('Error updating order status:', err);
+            alert(err.response?.data?.message || 'Failed to update order status');
+        } finally {
+            setUpdatingStatus(false);
+        }
+    };
+
+    if (!isAuthenticated()) {
+        return null;
+    }
+
+    return (
+        <div className="orders-page">
+            <div className="orders-container">
+                <h1 className="orders-title">My Orders</h1>
+
+                {loading ? (
+                    <div className="orders-loading">
+                        <p>Loading orders...</p>
+                    </div>
+                ) : orders.length === 0 ? (
+                    <div className="orders-empty">
+                        <p>You have no orders yet.</p>
+                        <button onClick={() => navigate('/shop')} className="shop-btn">
+                            Start Shopping
+                        </button>
+                    </div>
+                ) : (
+                    <div className="orders-list">
+                        {orders.map((order) => (
+                            <div 
+                                key={order.id} 
+                                className="order-card"
+                                onClick={() => handleOrderClick(order)}
+                                style={{ cursor: 'pointer' }}
+                            >
+                                <div className="order-header">
+                                    <div className="order-info">
+                                        <h3>Order #{order.order_number}</h3>
+                                        <p className="order-date">{formatDate(order.created_at)}</p>
+                                    </div>
+                                    <div className="order-status-badges">
+                                        <span className={`status-badge status-${order.status}`}>
+                                            {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                                        </span>
+                                        <span className={`payment-badge payment-${order.payment_status}`}>
+                                            {order.payment_status === 'paid' ? 'Paid' : order.payment_status === 'pending' ? 'Pending' : order.payment_status}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="order-details">
+                                    <div className="order-detail-row">
+                                        <span className="detail-label">Total Amount:</span>
+                                        <span className="detail-value">${parseFloat(order.total_amount).toFixed(2)}</span>
+                                    </div>
+                                    <div className="order-detail-row">
+                                        <span className="detail-label">Delivery Mode:</span>
+                                        <span className="detail-value">
+                                            {order.delivery_mode === 'pickup' ? 'In-store Pickup' : order.delivery_mode === 'standard' ? 'Standard Delivery' : order.delivery_mode}
+                                        </span>
+                                    </div>
+                                    {order.delivery_address && (
+                                        <div className="order-detail-row">
+                                            <span className="detail-label">Delivery Address:</span>
+                                            <span className="detail-value">{order.delivery_address}</span>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            {/* Order Preview Modal */}
+            {selectedOrder && (
+                <div className="order-preview-overlay" onClick={() => setSelectedOrder(null)}>
+                    <div className="order-preview-modal" onClick={(e) => e.stopPropagation()}>
+                        <button className="preview-close-btn" onClick={() => setSelectedOrder(null)}>×</button>
+                        <h2>Order #{selectedOrder.order_number}</h2>
+                        
+                        <div className="preview-order-info">
+                            <div className="preview-info-row">
+                                <span className="preview-label">Order Date:</span>
+                                <span className="preview-value">{formatDate(selectedOrder.created_at)}</span>
+                            </div>
+                            <div className="preview-info-row">
+                                <span className="preview-label">Status:</span>
+                                <span className={`status-badge status-${selectedOrder.status}`}>
+                                    {selectedOrder.status.charAt(0).toUpperCase() + selectedOrder.status.slice(1)}
+                                </span>
+                            </div>
+                            <div className="preview-info-row">
+                                <span className="preview-label">Payment:</span>
+                                <span className={`payment-badge payment-${selectedOrder.payment_status}`}>
+                                    {selectedOrder.payment_status === 'paid' ? 'Paid' : 'Pending'}
+                                </span>
+                            </div>
+                            <div className="preview-info-row">
+                                <span className="preview-label">Delivery Mode:</span>
+                                <span className="preview-value">
+                                    {selectedOrder.delivery_mode === 'pickup' ? 'In-store Pickup' : 'Standard Delivery'}
+                                </span>
+                            </div>
+                            {selectedOrder.delivery_address && (
+                                <div className="preview-info-row">
+                                    <span className="preview-label">Address:</span>
+                                    <span className="preview-value">{selectedOrder.delivery_address}</span>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="preview-items-section">
+                            <h3>Order Items</h3>
+                            {loadingItems ? (
+                                <p>Loading items...</p>
+                            ) : orderItems.length === 0 ? (
+                                <p>No items found for this order.</p>
+                            ) : (
+                                <div className="preview-items-list">
+                                    {orderItems.map((item) => {
+                                        const itemName = item.album_name || item.instrument_name;
+                                        const itemImage = item.album_id 
+                                            ? `http://localhost:8800/albumCovers/${item.album_image}`
+                                            : `http://localhost:8800/instrumentImages/${item.instrument_image}`;
+                                        
+                                        return (
+                                            <div key={item.id} className="preview-item">
+                                                <img src={itemImage} alt={itemName} className="preview-item-image" />
+                                                <div className="preview-item-details">
+                                                    <h4>{itemName}</h4>
+                                                    <p>Quantity: {item.quantity}</p>
+                                                    <p>Price: ${parseFloat(item.price_at_purchase).toFixed(2)} each</p>
+                                                    <p className="preview-item-subtotal">Subtotal: ${parseFloat(item.subtotal).toFixed(2)}</p>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="preview-total">
+                            <span className="preview-total-label">Total:</span>
+                            <span className="preview-total-value">${parseFloat(selectedOrder.total_amount).toFixed(2)}</span>
+                        </div>
+
+                        {selectedOrder.status !== 'delivered' && (
+                            <button
+                                className="order-received-btn"
+                                onClick={handleOrderReceived}
+                                disabled={updatingStatus}
+                            >
+                                {updatingStatus ? 'Processing...' : 'Order Received'}
+                            </button>
+                        )}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default Orders;
+

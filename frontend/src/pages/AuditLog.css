@@ -257,6 +257,103 @@
     color: #555;
 }
 
+/* Order Log Section */
+.order-log-section {
+    margin-top: 60px;
+    padding-top: 40px;
+    border-top: 2px solid #ddd;
+}
+
+/* Delivery Mode Badges */
+.delivery-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.delivery-pickup {
+    background-color: #FF9800;
+    color: white;
+}
+
+.delivery-standard {
+    background-color: #2196F3;
+    color: white;
+}
+
+.delivery-express {
+    background-color: #9C27B0;
+    color: white;
+}
+
+/* Payment Status Badges */
+.payment-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.payment-paid {
+    background-color: #4CAF50;
+    color: white;
+}
+
+.payment-pending {
+    background-color: #FF9800;
+    color: white;
+}
+
+.payment-failed {
+    background-color: #f44336;
+    color: white;
+}
+
+.payment-refunded {
+    background-color: #607D8B;
+    color: white;
+}
+
+/* Order Status Badges */
+.status-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.status-pending {
+    background-color: #FF9800;
+    color: white;
+}
+
+.status-processing {
+    background-color: #2196F3;
+    color: white;
+}
+
+.status-shipped {
+    background-color: #9C27B0;
+    color: white;
+}
+
+.status-delivered {
+    background-color: #4CAF50;
+    color: white;
+}
+
+.status-cancelled {
+    background-color: #f44336;
+    color: white;
+}
+
 @media (max-width: 768px) {
     .filters-grid {
         grid-template-columns: 1fr;

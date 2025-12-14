@@ -1035,7 +1035,7 @@
 
 .choose-text-container {
     position: absolute;
-    top: 50%;
+    top: 55%;
     left: 50%;
     transform: translate(-50%, -50%);
     z-index: 5;
@@ -1044,7 +1044,7 @@
 
 .choose-text {
     font-family: 'ThunderBlack', sans-serif;
-    font-size: 12em;
+    font-size: 9em;
     color: #020202;
     margin: 0;
     text-align: center;
@@ -1447,7 +1447,7 @@
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     font-size: 1em;
     font-weight: 600;
-    color: #020202;
+    color: white;
     min-width: 24px;
     text-align: center;
 }
