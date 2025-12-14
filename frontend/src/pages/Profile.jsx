@@ -1,25 +1,54 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useAlert } from '../context/AlertContext';
 import './Profile.css';
 
 const Profile = () => {
-    const { user, isAuthenticated, logout, refreshUser } = useAuth();
+    const { user, isAuthenticated, logout, refreshUser, login } = useAuth();
     const { showAlert } = useAlert();
     const navigate = useNavigate();
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false);
     const [show2FASetup, setShow2FASetup] = useState(false);
     const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+    const [qrCode, setQrCode] = useState(null);
+    const [twoFactorSecret, setTwoFactorSecret] = useState(null);
+    const [verificationCode, setVerificationCode] = useState('');
+    const [verifying, setVerifying] = useState(false);
+    const [generatingQR, setGeneratingQR] = useState(false);
     const [editingField, setEditingField] = useState(null);
     const [editValues, setEditValues] = useState({
         username: '',
         homeAddress: '',
+        currentPassword: '',
         password: '',
         confirmPassword: ''
     });
     const [updating, setUpdating] = useState(false);
+    const [refreshKey, setRefreshKey] = useState(0);
+
+    // Check 2FA status on component mount
+    useEffect(() => {
+        const check2FAStatus = async () => {
+            if (user?.id) {
+                try {
+                    const response = await fetch(`http://localhost:8800/users/${user.id}/2fa/status`, {
+                        headers: {
+                            'user-id': user.id.toString()
+                        }
+                    });
+                    if (response.ok) {
+                        const data = await response.json();
+                        setTwoFactorEnabled(data.enabled);
+                    }
+                } catch (error) {
+                    console.error('Error checking 2FA status:', error);
+                }
+            }
+        };
+        check2FAStatus();
+    }, [user?.id]);
 
     if (!isAuthenticated()) {
         navigate('/login');
@@ -32,12 +61,104 @@ const Profile = () => {
         : new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
     const handleSetup2FA = async () => {
+        setGeneratingQR(true);
         try {
-            // TODO: Implement 2FA setup logic
-            showAlert('2FA setup feature coming soon!');
-            setShow2FASetup(false);
+            const response = await fetch(`http://localhost:8800/users/${user.id}/2fa/generate`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'user-id': user.id.toString()
+                }
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                setQrCode(data.qrCode);
+                setTwoFactorSecret(data.secret);
+                setShow2FASetup(true);
+            } else {
+                showAlert(data.message || 'Failed to generate QR code');
+            }
         } catch (error) {
+            console.error('Error generating 2FA:', error);
             showAlert('Failed to set up 2FA. Please try again.');
+        } finally {
+            setGeneratingQR(false);
+        }
+    };
+
+    const handleVerify2FA = async () => {
+        if (!verificationCode || verificationCode.length !== 6) {
+            showAlert('Please enter a valid 6-digit code');
+            return;
+        }
+
+        setVerifying(true);
+        try {
+            const response = await fetch(`http://localhost:8800/users/${user.id}/2fa/verify`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'user-id': user.id.toString()
+                },
+                body: JSON.stringify({
+                    token: verificationCode,
+                    secret: twoFactorSecret
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                showAlert('2FA enabled successfully!');
+                setTwoFactorEnabled(true);
+                setShow2FASetup(false);
+                setQrCode(null);
+                setTwoFactorSecret(null);
+                setVerificationCode('');
+                if (refreshUser) {
+                    await refreshUser();
+                }
+            } else {
+                showAlert(data.message || 'Invalid verification code. Please try again.');
+            }
+        } catch (error) {
+            console.error('Error verifying 2FA:', error);
+            showAlert('Failed to verify code. Please try again.');
+        } finally {
+            setVerifying(false);
+        }
+    };
+
+    const handleDisable2FA = async () => {
+        if (!window.confirm('Are you sure you want to disable 2FA? This will make your account less secure.')) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`http://localhost:8800/users/${user.id}/2fa/disable`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'user-id': user.id.toString()
+                }
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                showAlert('2FA disabled successfully');
+                setTwoFactorEnabled(false);
+                if (refreshUser) {
+                    await refreshUser();
+                }
+            } else {
+                showAlert(data.message || 'Failed to disable 2FA');
+            }
+        } catch (error) {
+            console.error('Error disabling 2FA:', error);
+            showAlert('Failed to disable 2FA. Please try again.');
         }
     };
 
@@ -103,6 +224,7 @@ const Profile = () => {
         setEditValues({
             username: field === 'username' ? (user?.username || '') : '',
             homeAddress: field === 'homeAddress' ? (user?.homeAddress || '') : '',
+            currentPassword: '',
             password: '',
             confirmPassword: ''
         });
@@ -113,6 +235,7 @@ const Profile = () => {
         setEditValues({
             username: '',
             homeAddress: '',
+            currentPassword: '',
             password: '',
             confirmPassword: ''
         });
@@ -120,6 +243,10 @@ const Profile = () => {
 
     const handleUpdateField = async (field) => {
         if (field === 'password') {
+            if (!editValues.currentPassword) {
+                showAlert('Please enter your current password');
+                return;
+            }
             if (!editValues.password || editValues.password.length < 6) {
                 showAlert('Password must be at least 6 characters long');
                 return;
@@ -130,9 +257,15 @@ const Profile = () => {
             }
         }
 
-        if (field === 'username' && !editValues.username.trim()) {
-            showAlert('Username cannot be empty');
-            return;
+        if (field === 'username') {
+            if (!editValues.username.trim()) {
+                showAlert('Username cannot be empty');
+                return;
+            }
+            if (editValues.username.trim().length > 12) {
+                showAlert('Username must be 12 characters or less');
+                return;
+            }
         }
 
         setUpdating(true);
@@ -143,6 +276,7 @@ const Profile = () => {
             } else if (field === 'homeAddress') {
                 updateData.homeAddress = editValues.homeAddress.trim();
             } else if (field === 'password') {
+                updateData.currentPassword = editValues.currentPassword;
                 updateData.password = editValues.password;
             }
 
@@ -157,22 +291,26 @@ const Profile = () => {
 
             const data = await response.json();
 
-            if (response.ok) {
+            if (response.ok && data && data.id) {
                 showAlert(`${field === 'username' ? 'Username' : field === 'homeAddress' ? 'Home address' : 'Password'} updated successfully!`);
                 setEditingField(null);
                 setEditValues({
                     username: '',
                     homeAddress: '',
+                    currentPassword: '',
                     password: '',
                     confirmPassword: ''
                 });
-                // Refresh user data
-                if (refreshUser) {
-                    refreshUser();
+                // Update user data directly in context and localStorage
+                if (login) {
+                    login(data); // This updates the context immediately
+                } else if (refreshUser) {
+                    await refreshUser();
                 } else {
-                    // Reload page to get updated user data
-                    window.location.reload();
+                    localStorage.setItem('user', JSON.stringify(data));
                 }
+                // Force re-render
+                setRefreshKey(prev => prev + 1);
             } else {
                 showAlert(data.message || `Failed to update ${field}`);
             }
@@ -230,8 +368,14 @@ const Profile = () => {
                                                 type="text"
                                                 className="edit-input"
                                                 value={editValues.username}
-                                                onChange={(e) => setEditValues({...editValues, username: e.target.value})}
-                                                placeholder="Enter new username"
+                                                onChange={(e) => {
+                                                    const value = e.target.value;
+                                                    if (value.length <= 12) {
+                                                        setEditValues({...editValues, username: value});
+                                                    }
+                                                }}
+                                                placeholder="Enter new username (max 12 characters)"
+                                                maxLength={12}
                                             />
                                             <div className="edit-actions">
                                                 <button
@@ -315,6 +459,13 @@ const Profile = () => {
                                             <input
                                                 type="password"
                                                 className="edit-input"
+                                                value={editValues.currentPassword}
+                                                onChange={(e) => setEditValues({...editValues, currentPassword: e.target.value})}
+                                                placeholder="Enter current password"
+                                            />
+                                            <input
+                                                type="password"
+                                                className="edit-input"
                                                 value={editValues.password}
                                                 onChange={(e) => setEditValues({...editValues, password: e.target.value})}
                                                 placeholder="Enter new password"
@@ -370,13 +521,23 @@ const Profile = () => {
                                     </div>
                                     <div className="setting-action">
                                         {twoFactorEnabled ? (
-                                            <span className="setting-status enabled">Enabled</span>
+                                            <>
+                                                <span className="setting-status enabled">Enabled</span>
+                                                <button 
+                                                    className="setting-btn danger"
+                                                    onClick={handleDisable2FA}
+                                                    style={{ marginLeft: '10px' }}
+                                                >
+                                                    Disable
+                                                </button>
+                                            </>
                                         ) : (
                                             <button 
                                                 className="setting-btn primary"
-                                                onClick={() => setShow2FASetup(true)}
+                                                onClick={handleSetup2FA}
+                                                disabled={generatingQR}
                                             >
-                                                Set Up
+                                                {generatingQR ? 'Generating...' : 'Set Up'}
                                             </button>
                                         )}
                                     </div>
@@ -423,33 +584,97 @@ const Profile = () => {
 
             {/* 2FA Setup Modal */}
             {show2FASetup && (
-                <div className="modal-overlay" onClick={() => setShow2FASetup(false)}>
+                <div className="modal-overlay" onClick={() => {
+                    setShow2FASetup(false);
+                    setQrCode(null);
+                    setTwoFactorSecret(null);
+                    setVerificationCode('');
+                }}>
                     <div className="modal-content" onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
                             <h2>Set Up Two-Factor Authentication</h2>
                             <button 
                                 className="modal-close"
-                                onClick={() => setShow2FASetup(false)}
+                                onClick={() => {
+                                    setShow2FASetup(false);
+                                    setQrCode(null);
+                                    setTwoFactorSecret(null);
+                                    setVerificationCode('');
+                                }}
                             >
                                 ×
                             </button>
                         </div>
                         <div className="modal-body">
-                            <p>2FA setup feature will be available soon. This will help secure your account with an additional authentication step.</p>
-                            <div className="modal-actions">
-                                <button 
-                                    className="modal-btn secondary"
-                                    onClick={() => setShow2FASetup(false)}
-                                >
-                                    Cancel
-                                </button>
-                                <button 
-                                    className="modal-btn primary"
-                                    onClick={handleSetup2FA}
-                                >
-                                    Continue
-                                </button>
-                            </div>
+                            {qrCode ? (
+                                <>
+                                    <p>Scan this QR code with Google Authenticator or any compatible authenticator app:</p>
+                                    <div style={{ textAlign: 'center', margin: '20px 0' }}>
+                                        <img src={qrCode} alt="2FA QR Code" style={{ maxWidth: '300px', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '10px', background: 'white' }} />
+                                    </div>
+                                    <p style={{ fontSize: '0.875rem', color: '#b9bbbe', marginBottom: '20px' }}>
+                                        Or enter this code manually: <strong style={{ color: '#ffffff', fontFamily: 'monospace' }}>{twoFactorSecret}</strong>
+                                    </p>
+                                    <p style={{ marginBottom: '15px' }}>Enter the 6-digit code from your authenticator app:</p>
+                                    <input
+                                        type="text"
+                                        className="edit-input"
+                                        value={verificationCode}
+                                        onChange={(e) => {
+                                            const value = e.target.value.replace(/\D/g, '').slice(0, 6);
+                                            setVerificationCode(value);
+                                        }}
+                                        placeholder="000000"
+                                        maxLength={6}
+                                        style={{ textAlign: 'center', fontSize: '1.5rem', letterSpacing: '0.5rem', fontFamily: 'monospace', marginBottom: '20px' }}
+                                    />
+                                    <div className="modal-actions">
+                                        <button 
+                                            className="modal-btn secondary"
+                                            onClick={() => {
+                                                setShow2FASetup(false);
+                                                setQrCode(null);
+                                                setTwoFactorSecret(null);
+                                                setVerificationCode('');
+                                            }}
+                                            disabled={verifying}
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button 
+                                            className="modal-btn primary"
+                                            onClick={handleVerify2FA}
+                                            disabled={verifying || verificationCode.length !== 6}
+                                        >
+                                            {verifying ? 'Verifying...' : 'Verify & Enable'}
+                                        </button>
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <p>Click "Generate QR Code" to start setting up 2FA with Google Authenticator.</p>
+                                    <div className="modal-actions">
+                                        <button 
+                                            className="modal-btn secondary"
+                                            onClick={() => {
+                                                setShow2FASetup(false);
+                                                setQrCode(null);
+                                                setTwoFactorSecret(null);
+                                                setVerificationCode('');
+                                            }}
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button 
+                                            className="modal-btn primary"
+                                            onClick={handleSetup2FA}
+                                            disabled={generatingQR}
+                                        >
+                                            {generatingQR ? 'Generating...' : 'Generate QR Code'}
+                                        </button>
+                                    </div>
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>

@@ -5,6 +5,8 @@ import multer from 'multer';
 import path from 'path'; // Import path module
 import { fileURLToPath } from 'url'; // Import fileURLToPath for ES Modules
 import fs from 'fs'; // Import fs for directory creation
+import speakeasy from 'speakeasy';
+import QRCode from 'qrcode';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -217,6 +219,11 @@ app.get("/check-contact", (req, res) => {
 });
 
 app.post("/register", (req, res) => {
+    // Validate username length
+    if (req.body.username && req.body.username.length > 12) {
+        return res.status(400).json({ message: "Username must be 12 characters or less" });
+    }
+    
     // Always set role to 'user' for normal registration - admin accounts can only be created through admin interface
     // Any role field sent in the request body is ignored for security
     const role = 'user';
@@ -329,7 +336,7 @@ app.delete("/albums/:id", (req, res) => {
 
 // Login endpoint
 app.post("/login", (req, res) => {
-    const { email, password } = req.body;
+    const { email, password, twoFactorToken } = req.body;
 
     if (!email || !password) {
         return res.status(400).json({ message: "Email and password are required" });
@@ -347,6 +354,38 @@ app.post("/login", (req, res) => {
         }
 
         const user = data[0];
+        
+        // Check if 2FA is enabled (handle case where column might not exist)
+        const has2FA = user.two_factor_secret !== null && user.two_factor_secret !== undefined && 
+                      String(user.two_factor_secret).trim() !== '';
+        
+        if (has2FA) {
+            // If 2FA is enabled but no token provided, require 2FA verification
+            if (!twoFactorToken) {
+                return res.status(200).json({
+                    requires2FA: true,
+                    message: "2FA verification required",
+                    userId: user.id
+                });
+            }
+            
+            // Verify the 2FA token
+            const verified = speakeasy.totp.verify({
+                secret: user.two_factor_secret,
+                encoding: 'base32',
+                token: twoFactorToken,
+                window: 2 // Allow 2 time steps (60 seconds) of tolerance
+            });
+            
+            if (!verified) {
+                return res.status(401).json({ 
+                    message: "Invalid 2FA code. Please try again.",
+                    requires2FA: true,
+                    userId: user.id
+                });
+            }
+        }
+        
         // Return user info without password
         return res.status(200).json({
             message: "Login successful",
@@ -356,7 +395,8 @@ app.post("/login", (req, res) => {
                 username: user.username,
                 role: user.role || 'user', // Default to 'user' if role is null
                 contactNumber: user.contact_number,
-                homeAddress: user.home_address
+                homeAddress: user.home_address,
+                created_at: user.created_at
             }
         });
     });
@@ -893,7 +933,7 @@ const checkAdmin = (req, res, next) => {
 
 // Get all users (admin only)
 app.get("/users", checkAdmin, (req, res) => {
-    const q = "SELECT id, email, username, contact_number, home_address, role FROM users ORDER BY id ASC";
+    const q = "SELECT id, email, username, contact_number, home_address, role, COALESCE(active, 1) as active FROM users ORDER BY id ASC";
     db.query(q, (err, data) => {
         if (err) {
             console.error("Database error fetching users:", err);
@@ -906,7 +946,8 @@ app.get("/users", checkAdmin, (req, res) => {
             username: user.username,
             contactNumber: user.contact_number,
             homeAddress: user.home_address,
-            role: user.role || 'user'
+            role: user.role || 'user',
+            active: user.active !== undefined ? user.active : 1 // Default to 1 (active) if field doesn't exist
         }));
         return res.json(formattedUsers);
     });
@@ -918,6 +959,11 @@ app.post("/users/admin", checkAdmin, (req, res) => {
 
     if (!email || !username || !password) {
         return res.status(400).json({ message: "Email, username, and password are required" });
+    }
+
+    // Validate username length
+    if (username && username.length > 12) {
+        return res.status(400).json({ message: "Username must be 12 characters or less" });
     }
 
     const q = "INSERT INTO users (`email`, `username`, `password`, `contact_number`, `home_address`, `role`) VALUES (?, ?, ?, ?, ?, 'admin')";
@@ -1008,11 +1054,44 @@ app.put("/users/:id/role", checkAdmin, (req, res) => {
     });
 });
 
+// Get user by ID
+app.get("/users/:id", (req, res) => {
+    const userId = req.params.id;
+    const requestingUserId = req.headers['user-id'];
+
+    // Users can only view their own profile (unless admin)
+    if (requestingUserId && parseInt(requestingUserId) === parseInt(userId)) {
+        const q = "SELECT id, email, username, contact_number, home_address, role, created_at FROM users WHERE id = ?";
+        db.query(q, [userId], (err, data) => {
+            if (err) {
+                console.error("Database error fetching user:", err);
+                return res.status(500).json({ message: "Failed to fetch user", error: err });
+            }
+            if (data.length === 0) {
+                return res.status(404).json({ message: "User not found" });
+            }
+            // Map database fields to frontend format
+            const userResponse = {
+                id: data[0].id,
+                email: data[0].email,
+                username: data[0].username,
+                contactNumber: data[0].contact_number,
+                homeAddress: data[0].home_address,
+                role: data[0].role,
+                created_at: data[0].created_at
+            };
+            return res.json(userResponse);
+        });
+    } else {
+        return res.status(403).json({ message: "You can only view your own profile" });
+    }
+});
+
 // Update user profile (username, home address, password)
 app.put("/users/:id", (req, res) => {
     const userId = req.params.id;
     const requestingUserId = req.headers['user-id'] || req.body.userId;
-    const { username, homeAddress, password } = req.body;
+    const { username, homeAddress, password, currentPassword } = req.body;
 
     // Users can only update their own profile
     if (!requestingUserId || parseInt(requestingUserId) !== parseInt(userId)) {
@@ -1024,6 +1103,9 @@ app.put("/users/:id", (req, res) => {
         if (!username || username.trim().length === 0) {
             return res.status(400).json({ message: "Username cannot be empty" });
         }
+        if (username.trim().length > 12) {
+            return res.status(400).json({ message: "Username must be 12 characters or less" });
+        }
     }
 
     // Validate password if provided
@@ -1031,6 +1113,31 @@ app.put("/users/:id", (req, res) => {
         if (!password || password.length < 6) {
             return res.status(400).json({ message: "Password must be at least 6 characters long" });
         }
+        // Require current password when changing password
+        if (!currentPassword) {
+            return res.status(400).json({ message: "Current password is required to change password" });
+        }
+    }
+
+    // Verify current password if password is being updated
+    if (password !== undefined && currentPassword) {
+        const verifyPasswordQuery = "SELECT password FROM users WHERE id = ?";
+        db.query(verifyPasswordQuery, [userId], (err, userData) => {
+            if (err) {
+                console.error("Database error verifying password:", err);
+                return res.status(500).json({ message: "Failed to verify current password" });
+            }
+            if (userData.length === 0) {
+                return res.status(404).json({ message: "User not found" });
+            }
+            // Compare current password with stored password
+            if (userData[0].password !== currentPassword) {
+                return res.status(401).json({ message: "Current password is incorrect" });
+            }
+            // Password verified, proceed with username check or update
+            proceedWithUpdate();
+        });
+        return; // Exit early, proceedWithUpdate will handle the rest
     }
 
     // Check if username is already taken (if username is being updated)
@@ -1046,11 +1153,32 @@ app.put("/users/:id", (req, res) => {
             }
 
             // Proceed with update
-            performUpdate();
+            proceedWithUpdate();
         });
     } else {
         // No username check needed, proceed directly
-        performUpdate();
+        proceedWithUpdate();
+    }
+
+    function proceedWithUpdate() {
+        // Check if username is already taken (if username is being updated)
+        if (username !== undefined) {
+            const checkUsernameQuery = "SELECT id FROM users WHERE username = ? AND id != ?";
+            db.query(checkUsernameQuery, [username.trim(), userId], (err, existingUser) => {
+                if (err) {
+                    console.error("Database error checking username:", err);
+                    return res.status(500).json({ message: "Failed to check username availability" });
+                }
+                if (existingUser.length > 0) {
+                    return res.status(400).json({ message: "Username is already taken" });
+                }
+                // Proceed with update
+                performUpdate();
+            });
+        } else {
+            // No username check needed, proceed directly
+            performUpdate();
+        }
     }
 
     function performUpdate() {
@@ -1109,10 +1237,183 @@ app.put("/users/:id", (req, res) => {
                     req
                 );
 
-                return res.json(userData[0]);
+                // Map database fields to frontend format
+                const userResponse = {
+                    id: userData[0].id,
+                    email: userData[0].email,
+                    username: userData[0].username,
+                    contactNumber: userData[0].contact_number,
+                    homeAddress: userData[0].home_address,
+                    role: userData[0].role,
+                    created_at: userData[0].created_at
+                };
+
+                return res.json(userResponse);
             });
         });
     }
+});
+
+// Generate 2FA secret and QR code
+app.post("/users/:id/2fa/generate", (req, res) => {
+    const userId = req.params.id;
+    const requestingUserId = req.headers['user-id'] || req.body.userId;
+
+    // Users can only generate 2FA for their own account
+    if (!requestingUserId || parseInt(requestingUserId) !== parseInt(userId)) {
+        return res.status(403).json({ message: "You can only set up 2FA for your own account" });
+    }
+
+    // Get user email/username for QR code label
+    const getUserQuery = "SELECT email, username FROM users WHERE id = ?";
+    db.query(getUserQuery, [userId], (err, userData) => {
+        if (err) {
+            console.error("Database error fetching user:", err);
+            return res.status(500).json({ message: "Failed to fetch user data" });
+        }
+
+        if (userData.length === 0) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        const userEmail = userData[0].email;
+        const serviceName = "En Musique";
+
+        // Generate a secret
+        const secret = speakeasy.generateSecret({
+            name: `${serviceName} (${userEmail})`,
+            issuer: serviceName,
+            length: 32
+        });
+
+        // Generate QR code
+        const otpauthUrl = secret.otpauth_url;
+        
+        QRCode.toDataURL(otpauthUrl, (err, qrCodeDataUrl) => {
+            if (err) {
+                console.error("Error generating QR code:", err);
+                return res.status(500).json({ message: "Failed to generate QR code" });
+            }
+
+            // Return the secret (temporary, will be saved after verification) and QR code
+            res.json({
+                secret: secret.base32,
+                qrCode: qrCodeDataUrl,
+                manualEntryKey: secret.base32
+            });
+        });
+    });
+});
+
+// Verify and enable 2FA
+app.post("/users/:id/2fa/verify", (req, res) => {
+    const userId = req.params.id;
+    const requestingUserId = req.headers['user-id'] || req.body.userId;
+    const { token, secret } = req.body;
+
+    // Users can only enable 2FA for their own account
+    if (!requestingUserId || parseInt(requestingUserId) !== parseInt(userId)) {
+        return res.status(403).json({ message: "You can only enable 2FA for your own account" });
+    }
+
+    if (!token || !secret) {
+        return res.status(400).json({ message: "Token and secret are required" });
+    }
+
+    // Verify the token
+    const verified = speakeasy.totp.verify({
+        secret: secret,
+        encoding: 'base32',
+        token: token,
+        window: 2 // Allow 2 time steps (60 seconds) of tolerance
+    });
+
+    if (!verified) {
+        return res.status(400).json({ message: "Invalid verification code. Please try again." });
+    }
+
+    // Save the secret to database
+    // First check if two_factor_secret column exists, if not we'll handle it gracefully
+    const updateQuery = "UPDATE users SET two_factor_secret = ? WHERE id = ?";
+    db.query(updateQuery, [secret, userId], (err, data) => {
+        if (err) {
+            // If column doesn't exist, we need to add it
+            if (err.code === 'ER_BAD_FIELD_ERROR' || err.sqlMessage.includes('two_factor_secret')) {
+                // Try to add the column
+                const alterQuery = "ALTER TABLE users ADD COLUMN two_factor_secret VARCHAR(255) NULL";
+                db.query(alterQuery, (alterErr) => {
+                    if (alterErr) {
+                        console.error("Error adding two_factor_secret column:", alterErr);
+                        return res.status(500).json({ message: "Database schema update failed. Please add two_factor_secret column manually." });
+                    }
+                    // Retry the update
+                    db.query(updateQuery, [secret, userId], (retryErr, retryData) => {
+                        if (retryErr) {
+                            console.error("Database error saving 2FA secret:", retryErr);
+                            return res.status(500).json({ message: "Failed to save 2FA secret" });
+                        }
+                        return res.json({ message: "2FA enabled successfully" });
+                    });
+                });
+            } else {
+                console.error("Database error saving 2FA secret:", err);
+                return res.status(500).json({ message: "Failed to save 2FA secret" });
+            }
+        } else {
+            return res.json({ message: "2FA enabled successfully" });
+        }
+    });
+});
+
+// Check if 2FA is enabled for a user
+app.get("/users/:id/2fa/status", (req, res) => {
+    const userId = req.params.id;
+    const requestingUserId = req.headers['user-id'];
+
+    // Users can only check their own 2FA status
+    if (!requestingUserId || parseInt(requestingUserId) !== parseInt(userId)) {
+        return res.status(403).json({ message: "You can only check your own 2FA status" });
+    }
+
+    const query = "SELECT two_factor_secret FROM users WHERE id = ?";
+    db.query(query, [userId], (err, data) => {
+        if (err) {
+            // If column doesn't exist, 2FA is not enabled
+            if (err.code === 'ER_BAD_FIELD_ERROR' || err.sqlMessage.includes('two_factor_secret')) {
+                return res.json({ enabled: false });
+            }
+            console.error("Database error checking 2FA status:", err);
+            return res.status(500).json({ message: "Failed to check 2FA status" });
+        }
+
+        if (data.length === 0) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        const enabled = data[0].two_factor_secret !== null && data[0].two_factor_secret !== '';
+        return res.json({ enabled });
+    });
+});
+
+// Disable 2FA
+app.post("/users/:id/2fa/disable", (req, res) => {
+    const userId = req.params.id;
+    const requestingUserId = req.headers['user-id'] || req.body.userId;
+
+    // Users can only disable 2FA for their own account
+    if (!requestingUserId || parseInt(requestingUserId) !== parseInt(userId)) {
+        return res.status(403).json({ message: "You can only disable 2FA for your own account" });
+    }
+
+    const updateQuery = "UPDATE users SET two_factor_secret = NULL WHERE id = ?";
+    db.query(updateQuery, [userId], (err, data) => {
+        if (err) {
+            console.error("Database error disabling 2FA:", err);
+            return res.status(500).json({ message: "Failed to disable 2FA" });
+        }
+
+        return res.json({ message: "2FA disabled successfully" });
+    });
 });
 
 // Deactivate user account (user can deactivate their own account)

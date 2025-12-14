@@ -152,6 +152,8 @@ const SignUp = () => {
         } else if (step === 2) {
             if (!formData.username) {
                 newErrors.username = 'Username is required';
+            } else if (formData.username.length > 12) {
+                newErrors.username = 'Username must be 12 characters or less';
             } else {
                 // Check if username already exists
                 setCheckingAvailability(true);
@@ -373,8 +375,9 @@ const SignUp = () => {
                             onKeyDown={handleKeyDown}
                             placeholder="johndoe123"
                             className={errors.username ? 'input-error' : ''}
+                            maxLength={12}
                         />
-                        <p className="format-hint">Format: Letters, numbers, and underscores only</p>
+                        <p className="format-hint">Format: Letters, numbers, and underscores only (max 12 characters)</p>
                         {checkingAvailability && step === 2 && <p className="checking-message">Checking availability...</p>}
                         {errors.username && <p className="error-message">{errors.username}</p>}
 

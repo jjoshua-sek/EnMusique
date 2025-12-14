@@ -75,6 +75,8 @@ const UserManagement = () => {
         }
         if (!formData.username) {
             newErrors.username = 'Username is required';
+        } else if (formData.username.length > 12) {
+            newErrors.username = 'Username must be 12 characters or less';
         }
         if (!formData.password) {
             newErrors.password = 'Password is required';
@@ -204,6 +206,7 @@ const UserManagement = () => {
                                 value={formData.username}
                                 onChange={handleChange}
                                 className={errors.username ? 'input-error' : ''}
+                                maxLength={12}
                             />
                             {errors.username && <span className="error-message">{errors.username}</span>}
                         </div>
@@ -255,13 +258,14 @@ const UserManagement = () => {
                             <th>Contact Number</th>
                             <th>Home Address</th>
                             <th>Role</th>
+                            <th>Status</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {users.length === 0 ? (
                             <tr>
-                                <td colSpan="7" className="no-users">No users found</td>
+                                <td colSpan="8" className="no-users">No users found</td>
                             </tr>
                         ) : (
                             users.map((u) => (
@@ -281,6 +285,11 @@ const UserManagement = () => {
                                             <option value="user">User</option>
                                             <option value="admin">Admin</option>
                                         </select>
+                                    </td>
+                                    <td>
+                                        <span className={`status-badge ${u.active === 1 || u.active === true ? 'status-active' : 'status-inactive'}`}>
+                                            {u.active === 1 || u.active === true ? 'Activated' : 'Deactivated'}
+                                        </span>
                                     </td>
                                     <td>
                                         <button
