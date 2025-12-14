@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAlert } from '../context/AlertContext';
 import './SignUp.css';
 
 const SignUp = () => {
     const navigate = useNavigate();
+    const { showAlert } = useAlert();
     
     useEffect(() => {
         // Prevent scrolling on the body when signup page is mounted
@@ -259,12 +261,12 @@ const SignUp = () => {
                         setErrors({ contactNumber: 'This contact number is already registered' });
                         setStep(3);
                     } else {
-                        alert(data.message || 'Registration failed');
+                        showAlert(data.message || 'Registration failed');
                     }
                 }
             } catch (error) {
                 console.error('Error during registration:', error);
-                alert('An error occurred during registration.');
+                showAlert('An error occurred during registration.');
             }
         }
     };

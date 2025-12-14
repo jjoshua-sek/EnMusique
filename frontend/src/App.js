@@ -20,12 +20,14 @@ import Orders from "./pages/Orders";
 import Navbar from "./components/Navbar";
 import { AuthProvider } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
+import { AlertProvider } from "./context/AlertContext";
 import "./style.css"
 
 function App() {
   return (
     <AuthProvider>
       <CartProvider>
+        <AlertProvider>
         <BrowserRouter>
           <div className="App">
             <Navbar />
@@ -45,6 +47,7 @@ function App() {
             </Routes>
           </div>
         </BrowserRouter>
+        </AlertProvider>
       </CartProvider>
     </AuthProvider>
   );

@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { useAlert } from '../context/AlertContext';
 import { useNavigate } from 'react-router-dom';
 import './UserManagement.css';
 
 const ManageProducts = () => {
     const { user, isAdmin } = useAuth();
+    const { showAlert } = useAlert();
     const navigate = useNavigate();
     const [productType, setProductType] = useState('album'); // 'album' or 'instrument'
     const [albums, setAlbums] = useState([]);
@@ -28,7 +30,7 @@ const ManageProducts = () => {
             setAlbums(res.data);
         } catch (err) {
             console.error('Error fetching albums:', err);
-            alert(err.response?.data?.message || 'Failed to fetch albums');
+            showAlert(err.response?.data?.message || 'Failed to fetch albums');
         }
     }, []);
 
@@ -38,7 +40,7 @@ const ManageProducts = () => {
             setInstruments(res.data);
         } catch (err) {
             console.error('Error fetching instruments:', err);
-            alert(err.response?.data?.message || 'Failed to fetch instruments');
+            showAlert(err.response?.data?.message || 'Failed to fetch instruments');
         }
     }, []);
 
@@ -159,7 +161,7 @@ const ManageProducts = () => {
                         'user-id': user?.id
                     }
                 });
-                alert('Album updated successfully!');
+                showAlert('Album updated successfully!');
             } else {
                 // For instruments, send FormData if image is being updated
                 if (formData.image) {
@@ -186,7 +188,7 @@ const ManageProducts = () => {
                         }
                     });
                 }
-                alert('Instrument updated successfully!');
+                showAlert('Instrument updated successfully!');
             }
 
             setEditingProduct(null);
@@ -198,7 +200,7 @@ const ManageProducts = () => {
             }
         } catch (err) {
             console.error('Error updating product:', err);
-            alert(err.response?.data?.message || 'Failed to update product');
+            showAlert(err.response?.data?.message || 'Failed to update product');
         }
     };
 
@@ -214,7 +216,7 @@ const ManageProducts = () => {
                         'user-id': user?.id
                     }
                 });
-                alert('Album deleted successfully!');
+                showAlert('Album deleted successfully!');
                 fetchAlbums();
             } else {
                 await axios.delete(`http://localhost:8800/instruments/${productId}`, {
@@ -222,12 +224,12 @@ const ManageProducts = () => {
                         'user-id': user?.id
                     }
                 });
-                alert('Instrument deleted successfully!');
+                showAlert('Instrument deleted successfully!');
                 fetchInstruments();
             }
         } catch (err) {
             console.error('Error deleting product:', err);
-            alert(err.response?.data?.message || 'Failed to delete product');
+            showAlert(err.response?.data?.message || 'Failed to delete product');
         }
     };
 

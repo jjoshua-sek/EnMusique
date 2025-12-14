@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { useAlert } from '../context/AlertContext';
 import { useNavigate } from 'react-router-dom';
 import './UserManagement.css';
 
 const UserManagement = () => {
     const { user, isAdmin } = useAuth();
+    const { showAlert } = useAlert();
     const navigate = useNavigate();
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -37,7 +39,7 @@ const UserManagement = () => {
             setUsers(res.data);
         } catch (err) {
             console.error('Error fetching users:', err);
-            alert(err.response?.data?.message || 'Failed to fetch users');
+            showAlert(err.response?.data?.message || 'Failed to fetch users');
         } finally {
             setLoading(false);
         }
@@ -98,7 +100,7 @@ const UserManagement = () => {
                     'user-id': user?.id
                 }
             });
-            alert('Admin account created successfully!');
+            showAlert('Admin account created successfully!');
             setFormData({
                 email: '',
                 username: '',
@@ -110,7 +112,7 @@ const UserManagement = () => {
             fetchUsers();
         } catch (err) {
             console.error('Error creating admin:', err);
-            alert(err.response?.data?.message || 'Failed to create admin account');
+            showAlert(err.response?.data?.message || 'Failed to create admin account');
         }
     };
 
@@ -128,11 +130,11 @@ const UserManagement = () => {
                     'user-id': user?.id
                 }
             });
-            alert('User role updated successfully!');
+            showAlert('User role updated successfully!');
             fetchUsers();
         } catch (err) {
             console.error('Error updating role:', err);
-            alert(err.response?.data?.message || 'Failed to update user role');
+            showAlert(err.response?.data?.message || 'Failed to update user role');
         }
     };
 
@@ -150,11 +152,11 @@ const UserManagement = () => {
                     userId: user?.id
                 }
             });
-            alert('User deleted successfully!');
+            showAlert('User deleted successfully!');
             fetchUsers();
         } catch (err) {
             console.error('Error deleting user:', err);
-            alert(err.response?.data?.message || 'Failed to delete user');
+            showAlert(err.response?.data?.message || 'Failed to delete user');
         }
     };
 

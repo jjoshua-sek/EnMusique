@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { useAlert } from '../context/AlertContext';
 import { useNavigate } from 'react-router-dom';
 import './AuditLog.css';
 
 const AuditLog = () => {
     const { user, isAdmin } = useAuth();
+    const { showAlert } = useAlert();
     const navigate = useNavigate();
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -49,7 +51,7 @@ const AuditLog = () => {
             setLogs(res.data);
         } catch (err) {
             console.error('Error fetching audit logs:', err);
-            alert(err.response?.data?.message || 'Failed to fetch audit logs');
+            showAlert(err.response?.data?.message || 'Failed to fetch audit logs');
         } finally {
             setLoading(false);
         }
@@ -79,7 +81,7 @@ const AuditLog = () => {
             setOrders(res.data);
         } catch (err) {
             console.error('Error fetching orders:', err);
-            alert(err.response?.data?.message || 'Failed to fetch orders');
+            showAlert(err.response?.data?.message || 'Failed to fetch orders');
         } finally {
             setOrdersLoading(false);
         }

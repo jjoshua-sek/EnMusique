@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import './Shop.css';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useAlert } from '../context/AlertContext';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import vinylImage from '../assets/images/pngimg.com - vinyl_PNG65.png';
 import vinylBackground from '../assets/images/vinyl.png';
@@ -82,6 +83,7 @@ const videos = [
 const Shop = () => {
     const { user, isAuthenticated } = useAuth();
     const { refreshCart } = useCart();
+    const { showAlert } = useAlert();
     const navigate = useNavigate();
     const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
     const [slideDirection, setSlideDirection] = useState('right');
@@ -352,13 +354,13 @@ const Shop = () => {
             });
 
             if (!matchingAlbum) {
-                alert(`Album "${currentVideo.album}" not found in the store. Please add it first.`);
+                showAlert(`Album "${currentVideo.album}" not found in the store. Please add it first.`);
                 return;
             }
 
             // Check stock availability before adding to cart
             if (matchingAlbum.stock <= 0) {
-                alert(`Sorry, "${matchingAlbum.prod_name}" is currently out of stock.`);
+                showAlert(`Sorry, "${matchingAlbum.prod_name}" is currently out of stock.`);
                 return;
             }
 
@@ -373,9 +375,9 @@ const Shop = () => {
                     if (totalQuantity > matchingAlbum.stock) {
                         const availableToAdd = matchingAlbum.stock - existingCartItem.quantity;
                         if (availableToAdd <= 0) {
-                            alert(`You already have ${existingCartItem.quantity} of "${matchingAlbum.prod_name}" in your cart. Only ${matchingAlbum.stock} available in stock.`);
+                            showAlert(`You already have ${existingCartItem.quantity} of "${matchingAlbum.prod_name}" in your cart. Only ${matchingAlbum.stock} available in stock.`);
                         } else {
-                            alert(`You already have ${existingCartItem.quantity} of "${matchingAlbum.prod_name}" in your cart. You can only add ${availableToAdd} more (${matchingAlbum.stock} total available).`);
+                            showAlert(`You already have ${existingCartItem.quantity} of "${matchingAlbum.prod_name}" in your cart. You can only add ${availableToAdd} more (${matchingAlbum.stock} total available).`);
                         }
                         return;
                     }
@@ -398,21 +400,21 @@ const Shop = () => {
             const data = await response.json();
             
             if (response.ok) {
-                alert(`Added "${matchingAlbum.prod_name}" to cart!`);
+                showAlert(`Added "${matchingAlbum.prod_name}" to cart!`);
                 refreshCart(); // Refresh cart to update count
             } else {
                 // Handle stock-related errors from backend
                 if (response.status === 400 && data.message) {
-                    alert(data.message);
+                    showAlert(data.message);
                 } else if (response.status === 400 && data.availableStock !== undefined) {
-                    alert(`Insufficient stock. ${data.message || `Only ${data.availableStock} available in stock.`}`);
+                    showAlert(`Insufficient stock. ${data.message || `Only ${data.availableStock} available in stock.`}`);
                 } else {
-                    alert(data.message || 'Failed to add item to cart');
+                    showAlert(data.message || 'Failed to add item to cart');
                 }
             }
         } catch (error) {
             console.error('Error adding to cart:', error);
-            alert('Failed to add item to cart');
+            showAlert('Failed to add item to cart');
         } finally {
             setAddingToCart(false);
         }
@@ -708,7 +710,7 @@ const Shop = () => {
             
             // Check if new quantity exceeds stock
             if (newQty > instrument.stock) {
-                alert(`Only ${instrument.stock} available in stock.`);
+                showAlert(`Only ${instrument.stock} available in stock.`);
                 return prev; // Don't update if exceeds stock
             }
             
@@ -725,19 +727,19 @@ const Shop = () => {
 
         // Validate quantity
         if (!quantity || quantity <= 0) {
-            alert('Please enter a valid quantity');
+            showAlert('Please enter a valid quantity');
             return;
         }
 
         // Check stock availability
         if (instrument.stock <= 0) {
-            alert(`Sorry, "${instrument.name}" is currently out of stock.`);
+            showAlert(`Sorry, "${instrument.name}" is currently out of stock.`);
             return;
         }
 
         // Check if quantity exceeds available stock
         if (quantity > instrument.stock) {
-            alert(`Only ${instrument.stock} available in stock. Please reduce the quantity.`);
+            showAlert(`Only ${instrument.stock} available in stock. Please reduce the quantity.`);
             return;
         }
 
@@ -753,16 +755,16 @@ const Shop = () => {
                     if (totalQuantity > instrument.stock) {
                         const availableToAdd = instrument.stock - existingCartItem.quantity;
                         if (availableToAdd <= 0) {
-                            alert(`You already have ${existingCartItem.quantity} of "${instrument.name}" in your cart. Only ${instrument.stock} available in stock.`);
+                            showAlert(`You already have ${existingCartItem.quantity} of "${instrument.name}" in your cart. Only ${instrument.stock} available in stock.`);
                         } else {
-                            alert(`You already have ${existingCartItem.quantity} of "${instrument.name}" in your cart. You can only add ${availableToAdd} more (${instrument.stock} total available).`);
+                            showAlert(`You already have ${existingCartItem.quantity} of "${instrument.name}" in your cart. You can only add ${availableToAdd} more (${instrument.stock} total available).`);
                         }
                         return;
                     }
                 } else {
                     // Even if not in cart, double-check quantity doesn't exceed stock
                     if (quantity > instrument.stock) {
-                        alert(`Only ${instrument.stock} available in stock. Please reduce the quantity.`);
+                        showAlert(`Only ${instrument.stock} available in stock. Please reduce the quantity.`);
                         return;
                     }
                 }
@@ -784,21 +786,21 @@ const Shop = () => {
             const data = await response.json();
             
             if (response.ok) {
-                alert(`Added ${quantity} "${instrument.name}" to cart!`);
+                showAlert(`Added ${quantity} "${instrument.name}" to cart!`);
                 refreshCart();
             } else {
                 // Handle backend validation errors
                 if (response.status === 400 && data.message) {
-                    alert(data.message);
+                    showAlert(data.message);
                 } else if (response.status === 400 && data.availableStock !== undefined) {
-                    alert(`Insufficient stock. ${data.message || `Only ${data.availableStock} available in stock.`}`);
+                    showAlert(`Insufficient stock. ${data.message || `Only ${data.availableStock} available in stock.`}`);
                 } else {
-                    alert(data.message || 'Failed to add item to cart');
+                    showAlert(data.message || 'Failed to add item to cart');
                 }
             }
         } catch (error) {
             console.error('Error adding instrument to cart:', error);
-            alert('Failed to add item to cart. Please try again.');
+            showAlert('Failed to add item to cart. Please try again.');
         }
     };
 
@@ -811,7 +813,7 @@ const Shop = () => {
 
         // Check stock availability
         if (album.stock <= 0) {
-            alert(`Sorry, "${album.prod_name}" is currently out of stock.`);
+            showAlert(`Sorry, "${album.prod_name}" is currently out of stock.`);
             return;
         }
 
@@ -827,16 +829,16 @@ const Shop = () => {
                     if (totalQuantity > album.stock) {
                         const availableToAdd = album.stock - existingCartItem.quantity;
                         if (availableToAdd <= 0) {
-                            alert(`You already have ${existingCartItem.quantity} of "${album.prod_name}" in your cart. Only ${album.stock} available in stock.`);
+                            showAlert(`You already have ${existingCartItem.quantity} of "${album.prod_name}" in your cart. Only ${album.stock} available in stock.`);
                         } else {
-                            alert(`You already have ${existingCartItem.quantity} of "${album.prod_name}" in your cart. You can only add ${availableToAdd} more (${album.stock} total available).`);
+                            showAlert(`You already have ${existingCartItem.quantity} of "${album.prod_name}" in your cart. You can only add ${availableToAdd} more (${album.stock} total available).`);
                         }
                         return;
                     }
                 } else {
                     // Even if not in cart, double-check stock
                     if (album.stock <= 0) {
-                        alert(`Sorry, "${album.prod_name}" is currently out of stock.`);
+                        showAlert(`Sorry, "${album.prod_name}" is currently out of stock.`);
                         return;
                     }
                 }
@@ -858,21 +860,21 @@ const Shop = () => {
             const data = await response.json();
             
             if (response.ok) {
-                alert(`Added "${album.prod_name}" to cart!`);
+                showAlert(`Added "${album.prod_name}" to cart!`);
                 refreshCart(); // Refresh cart to update count
             } else {
                 // Handle backend validation errors
                 if (response.status === 400 && data.message) {
-                    alert(data.message);
+                    showAlert(data.message);
                 } else if (response.status === 400 && data.availableStock !== undefined) {
-                    alert(`Insufficient stock. ${data.message || `Only ${data.availableStock} available in stock.`}`);
+                    showAlert(`Insufficient stock. ${data.message || `Only ${data.availableStock} available in stock.`}`);
                 } else {
-                    alert(data.message || 'Failed to add item to cart');
+                    showAlert(data.message || 'Failed to add item to cart');
                 }
             }
         } catch (error) {
             console.error('Error adding to cart:', error);
-            alert('Failed to add item to cart. Please try again.');
+            showAlert('Failed to add item to cart. Please try again.');
         }
     };
 
@@ -1602,7 +1604,7 @@ const Shop = () => {
                                                 if (currentQty < selectedInstrument.stock) {
                                                     handleInstrumentQuantityChange(selectedInstrument.id, 1);
                                                 } else {
-                                                    alert(`Only ${selectedInstrument.stock} available in stock.`);
+                                                    showAlert(`Only ${selectedInstrument.stock} available in stock.`);
                                                 }
                                             }}
                                         >

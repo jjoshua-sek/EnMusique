@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useAlert } from '../context/AlertContext';
 import './Add.css';
 
 const Add = () => {
     const { isAdmin, user } = useAuth();
+    const { showAlert } = useAlert();
     const navigate = useNavigate();
     const [productType, setProductType] = useState('album'); // 'album' or 'instrument'
     const [album, setAlbum] = useState({
@@ -154,7 +156,7 @@ const Add = () => {
                     'user-id': user?.id
                 }
             });
-            alert('Album added successfully!');
+            showAlert('Album added successfully!');
             // Reset form
             setAlbum({
                 prod_name: "",
@@ -168,7 +170,7 @@ const Add = () => {
             setErrors({});
         } catch (err) {
             console.error('Error adding album:', err);
-            alert(err.response?.data?.message || 'Failed to add album');
+            showAlert(err.response?.data?.message || 'Failed to add album');
         } finally {
             setLoading(false);
         }
@@ -198,7 +200,7 @@ const Add = () => {
                     'user-id': user?.id
                 }
             });
-            alert('Instrument added successfully!');
+            showAlert('Instrument added successfully!');
             // Reset form
             setInstrument({
                 name: "",
@@ -211,7 +213,7 @@ const Add = () => {
             setErrors({});
         } catch (err) {
             console.error('Error adding instrument:', err);
-            alert(err.response?.data?.message || 'Failed to add instrument');
+            showAlert(err.response?.data?.message || 'Failed to add instrument');
         } finally {
             setLoading(false);
         }

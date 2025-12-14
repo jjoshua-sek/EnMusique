@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useAlert } from '../context/AlertContext';
 import './Login.css';
 
 const Login = () => {
     const navigate = useNavigate();
     const { login } = useAuth();
+    const { showAlert } = useAlert();
 
     useEffect(() => {
         // Prevent scrolling on the body when login page is mounted
@@ -59,15 +61,15 @@ const Login = () => {
                 if (response.ok) {
                     // Store user data in auth context
                     login(data.user);
-                    alert(data.message || 'Login successful');
+                    showAlert(data.message || 'Login successful');
                     // Redirect to home page after successful login
                     navigate('/');
                 } else {
-                    alert(data.message || 'Login failed');
+                    showAlert(data.message || 'Login failed');
                 }
             } catch (error) {
                 console.error('Error during login:', error);
-                alert('An error occurred during login.');
+                showAlert('An error occurred during login.');
             }
         }
     };

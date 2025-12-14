@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useAlert } from '../context/AlertContext';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import './Cart.css';
@@ -8,6 +9,7 @@ import './Cart.css';
 const Cart = () => {
     const { cartItems, refreshCart } = useCart();
     const { user, isAuthenticated } = useAuth();
+    const { showAlert } = useAlert();
     const navigate = useNavigate();
     const [selectedItems, setSelectedItems] = useState(new Set());
     const [quantities, setQuantities] = useState({});
@@ -72,7 +74,7 @@ const Cart = () => {
         const maxStock = item?.album_id ? item.stock : item?.instrument_stock;
         
         if (newQty > maxStock) {
-            alert(`Only ${maxStock} available in stock.`);
+            showAlert(`Only ${maxStock} available in stock.`);
             return;
         }
 
@@ -89,7 +91,7 @@ const Cart = () => {
             refreshCart();
         } catch (error) {
             console.error('Error updating quantity:', error);
-            alert('Failed to update quantity');
+            showAlert('Failed to update quantity');
             // Revert quantity on error
             setQuantities(prev => ({ ...prev, [itemId]: currentQty }));
         }
@@ -97,7 +99,7 @@ const Cart = () => {
 
     const handleDeleteSelected = async () => {
         if (selectedItems.size === 0) {
-            alert('Please select items to delete');
+            showAlert('Please select items to delete');
             return;
         }
 
@@ -118,7 +120,7 @@ const Cart = () => {
             refreshCart();
         } catch (error) {
             console.error('Error deleting items:', error);
-            alert('Failed to delete items');
+            showAlert('Failed to delete items');
         } finally {
             setLoading(false);
         }
@@ -126,7 +128,7 @@ const Cart = () => {
 
     const handleCheckout = () => {
         if (selectedItems.size === 0) {
-            alert('Please select items to checkout');
+            showAlert('Please select items to checkout');
             return;
         }
 
@@ -153,12 +155,12 @@ const Cart = () => {
 
     const handlePlaceOrder = async () => {
         if (deliveryMode === 'delivery' && !address && !mapCoordinates) {
-            alert('Please provide a delivery address or select a location on the map');
+            showAlert('Please provide a delivery address or select a location on the map');
             return;
         }
 
         if (deliveryMode === 'delivery' && !address.trim()) {
-            alert('Please provide a delivery address');
+            showAlert('Please provide a delivery address');
             return;
         }
 
@@ -195,11 +197,11 @@ const Cart = () => {
             setSelectedItems(new Set());
             setShowCheckout(false);
             refreshCart();
-            alert('Order placed successfully!');
+            showAlert('Order placed successfully!');
             navigate('/');
         } catch (error) {
             console.error('Error placing order:', error);
-            alert(error.response?.data?.message || 'Failed to place order');
+            showAlert(error.response?.data?.message || 'Failed to place order');
         } finally {
             setLoading(false);
         }

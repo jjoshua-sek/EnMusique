@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useAlert } from '../context/AlertContext';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import './Orders.css';
 
 const Orders = () => {
     const { user, isAuthenticated } = useAuth();
+    const { showAlert } = useAlert();
     const navigate = useNavigate();
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -34,7 +36,7 @@ const Orders = () => {
             setOrders(res.data);
         } catch (err) {
             console.error('Error fetching orders:', err);
-            alert(err.response?.data?.message || 'Failed to fetch orders');
+            showAlert(err.response?.data?.message || 'Failed to fetch orders');
         } finally {
             setLoading(false);
         }
@@ -57,7 +59,7 @@ const Orders = () => {
             setOrderItems(res.data);
         } catch (err) {
             console.error('Error fetching order items:', err);
-            alert(err.response?.data?.message || 'Failed to fetch order items');
+            showAlert(err.response?.data?.message || 'Failed to fetch order items');
         } finally {
             setLoadingItems(false);
         }
@@ -90,10 +92,10 @@ const Orders = () => {
             );
             
             setSelectedOrder({ ...selectedOrder, status: 'delivered' });
-            alert('Order marked as received!');
+            showAlert('Order marked as received!');
         } catch (err) {
             console.error('Error updating order status:', err);
-            alert(err.response?.data?.message || 'Failed to update order status');
+            showAlert(err.response?.data?.message || 'Failed to update order status');
         } finally {
             setUpdatingStatus(false);
         }
