@@ -7,7 +7,7 @@ import './UserManagement.css';
 
 const ManageProducts = () => {
     const { user, isAdmin } = useAuth();
-    const { showAlert } = useAlert();
+    const { showAlert, showConfirmAlert } = useAlert();
     const navigate = useNavigate();
     const [productType, setProductType] = useState('album'); // 'album' or 'instrument'
     const [albums, setAlbums] = useState([]);
@@ -205,32 +205,33 @@ const ManageProducts = () => {
     };
 
     const handleDelete = async (productId) => {
-        if (!window.confirm('Are you sure you want to delete this product? This action cannot be undone.')) {
-            return;
-        }
-
-        try {
-            if (productType === 'album') {
-                await axios.delete(`http://localhost:8800/albums/${productId}`, {
-                    headers: {
-                        'user-id': user?.id
+        showConfirmAlert(
+            'Are you sure you want to delete this product? This action cannot be undone.',
+            async () => {
+                try {
+                    if (productType === 'album') {
+                        await axios.delete(`http://localhost:8800/albums/${productId}`, {
+                            headers: {
+                                'user-id': user?.id
+                            }
+                        });
+                        showAlert('Album deleted successfully!');
+                        fetchAlbums();
+                    } else {
+                        await axios.delete(`http://localhost:8800/instruments/${productId}`, {
+                            headers: {
+                                'user-id': user?.id
+                            }
+                        });
+                        showAlert('Instrument deleted successfully!');
+                        fetchInstruments();
                     }
-                });
-                showAlert('Album deleted successfully!');
-                fetchAlbums();
-            } else {
-                await axios.delete(`http://localhost:8800/instruments/${productId}`, {
-                    headers: {
-                        'user-id': user?.id
-                    }
-                });
-                showAlert('Instrument deleted successfully!');
-                fetchInstruments();
+                } catch (err) {
+                    console.error('Error deleting product:', err);
+                    showAlert(err.response?.data?.message || 'Failed to delete product');
+                }
             }
-        } catch (err) {
-            console.error('Error deleting product:', err);
-            showAlert(err.response?.data?.message || 'Failed to delete product');
-        }
+        );
     };
 
     const handleCancel = () => {

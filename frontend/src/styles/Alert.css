@@ -76,3 +76,51 @@
     }
 }
 
+/* Confirmation Dialog Styles */
+.custom-confirm-popup {
+    padding: 40px 40px 30px 40px;
+}
+
+.custom-confirm-buttons {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    margin-top: 30px;
+}
+
+.custom-confirm-btn {
+    padding: 12px 30px;
+    border: 2px solid;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    min-width: 100px;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.custom-confirm-ok {
+    background-color: #37C72C;
+    border-color: #37C72C;
+    color: #020202;
+}
+
+.custom-confirm-ok:hover {
+    background-color: #2ea824;
+    border-color: #2ea824;
+    transform: scale(1.05);
+}
+
+.custom-confirm-cancel {
+    background-color: transparent;
+    border-color: #666;
+    color: #ffffff;
+}
+
+.custom-confirm-cancel:hover {
+    background-color: #333;
+    border-color: #888;
+    transform: scale(1.05);
+}
+

@@ -4,11 +4,13 @@ import {useEffect} from 'react'
 import axios from 'axios'
 import {Link} from 'react-router-dom'
 import { useLocation } from "react-router-dom";
+import { useAlert } from '../context/AlertContext';
 
 
 const Shop = () => {
     const [products, setProducts] = useState([]);
     const location = useLocation();
+    const { showAlert, showConfirmAlert } = useAlert();
 
     useEffect(() => {
         const fetchAllProducts = async () => {
@@ -23,16 +25,19 @@ const Shop = () => {
     }, [location.pathname]);
 
     const handleDelete = async (id) => {
-        const confirmed = window.confirm("Are you sure you want to delete this product?");
-        if (!confirmed) return;
-
-        try {
-            await axios.delete(`http://localhost:8800/albums/${id}`);
-            setProducts((prev) => prev.filter((product) => product.id !== id));
-        } catch (err) {
-            console.log(err);
-            alert("Failed to delete the album. Please try again.");
-        }
+        showConfirmAlert(
+            "Are you sure you want to delete this product?",
+            async () => {
+                try {
+                    await axios.delete(`http://localhost:8800/albums/${id}`);
+                    setProducts((prev) => prev.filter((product) => product.id !== id));
+                    showAlert('Product deleted successfully!');
+                } catch (err) {
+                    console.log(err);
+                    showAlert("Failed to delete the album. Please try again.");
+                }
+            }
+        );
     };
 
     return (

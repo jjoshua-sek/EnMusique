@@ -7,7 +7,7 @@ import './UserManagement.css';
 
 const UserManagement = () => {
     const { user, isAdmin } = useAuth();
-    const { showAlert } = useAlert();
+    const { showAlert, showConfirmAlert } = useAlert();
     const navigate = useNavigate();
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -119,47 +119,49 @@ const UserManagement = () => {
     };
 
     const handleRoleChange = async (userId, newRole) => {
-        if (!window.confirm(`Are you sure you want to change this user's role to ${newRole}?`)) {
-            return;
-        }
-
-        try {
-            await axios.put(`http://localhost:8800/users/${userId}/role`, {
-                role: newRole,
-                userId: user?.id
-            }, {
-                headers: {
-                    'user-id': user?.id
+        showConfirmAlert(
+            `Are you sure you want to change this user's role to ${newRole}?`,
+            async () => {
+                try {
+                    await axios.put(`http://localhost:8800/users/${userId}/role`, {
+                        role: newRole,
+                        userId: user?.id
+                    }, {
+                        headers: {
+                            'user-id': user?.id
+                        }
+                    });
+                    showAlert('User role updated successfully!');
+                    fetchUsers();
+                } catch (err) {
+                    console.error('Error updating role:', err);
+                    showAlert(err.response?.data?.message || 'Failed to update user role');
                 }
-            });
-            showAlert('User role updated successfully!');
-            fetchUsers();
-        } catch (err) {
-            console.error('Error updating role:', err);
-            showAlert(err.response?.data?.message || 'Failed to update user role');
-        }
+            }
+        );
     };
 
     const handleDelete = async (userId) => {
-        if (!window.confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
-            return;
-        }
-
-        try {
-            await axios.delete(`http://localhost:8800/users/${userId}`, {
-                headers: {
-                    'user-id': user?.id
-                },
-                data: {
-                    userId: user?.id
+        showConfirmAlert(
+            'Are you sure you want to delete this user? This action cannot be undone.',
+            async () => {
+                try {
+                    await axios.delete(`http://localhost:8800/users/${userId}`, {
+                        headers: {
+                            'user-id': user?.id
+                        },
+                        data: {
+                            userId: user?.id
+                        }
+                    });
+                    showAlert('User deleted successfully!');
+                    fetchUsers();
+                } catch (err) {
+                    console.error('Error deleting user:', err);
+                    showAlert(err.response?.data?.message || 'Failed to delete user');
                 }
-            });
-            showAlert('User deleted successfully!');
-            fetchUsers();
-        } catch (err) {
-            console.error('Error deleting user:', err);
-            showAlert(err.response?.data?.message || 'Failed to delete user');
-        }
+            }
+        );
     };
 
     if (!isAdmin()) {

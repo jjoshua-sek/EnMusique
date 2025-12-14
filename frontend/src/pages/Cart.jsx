@@ -9,7 +9,7 @@ import './Cart.css';
 const Cart = () => {
     const { cartItems, refreshCart } = useCart();
     const { user, isAuthenticated } = useAuth();
-    const { showAlert } = useAlert();
+    const { showAlert, showConfirmAlert } = useAlert();
     const navigate = useNavigate();
     const [selectedItems, setSelectedItems] = useState(new Set());
     const [quantities, setQuantities] = useState({});
@@ -103,27 +103,29 @@ const Cart = () => {
             return;
         }
 
-        if (!window.confirm(`Are you sure you want to delete ${selectedItems.size} item(s) from your cart?`)) {
-            return;
-        }
-
-        setLoading(true);
-        try {
-            const deletePromises = Array.from(selectedItems).map(itemId =>
-                axios.delete(`http://localhost:8800/cart/${itemId}`, {
-                    headers: { 'user-id': user?.id },
-                    data: { userId: user?.id }
-                })
-            );
-            await Promise.all(deletePromises);
-            setSelectedItems(new Set());
-            refreshCart();
-        } catch (error) {
-            console.error('Error deleting items:', error);
-            showAlert('Failed to delete items');
-        } finally {
-            setLoading(false);
-        }
+        showConfirmAlert(
+            `Are you sure you want to delete ${selectedItems.size} item(s) from your cart?`,
+            async () => {
+                setLoading(true);
+                try {
+                    const deletePromises = Array.from(selectedItems).map(itemId =>
+                        axios.delete(`http://localhost:8800/cart/${itemId}`, {
+                            headers: { 'user-id': user?.id },
+                            data: { userId: user?.id }
+                        })
+                    );
+                    await Promise.all(deletePromises);
+                    setSelectedItems(new Set());
+                    refreshCart();
+                    showAlert('Items deleted successfully!');
+                } catch (error) {
+                    console.error('Error deleting items:', error);
+                    showAlert('Failed to delete items');
+                } finally {
+                    setLoading(false);
+                }
+            }
+        );
     };
 
     const handleCheckout = () => {

@@ -6,7 +6,7 @@ import './Profile.css';
 
 const Profile = () => {
     const { user, isAuthenticated, logout, refreshUser, login } = useAuth();
-    const { showAlert } = useAlert();
+    const { showAlert, showConfirmAlert } = useAlert();
     const navigate = useNavigate();
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false);
@@ -132,34 +132,35 @@ const Profile = () => {
     };
 
     const handleDisable2FA = async () => {
-        if (!window.confirm('Are you sure you want to disable 2FA? This will make your account less secure.')) {
-            return;
-        }
+        showConfirmAlert(
+            'Are you sure you want to disable 2FA? This will make your account less secure.',
+            async () => {
+                try {
+                    const response = await fetch(`http://localhost:8800/users/${user.id}/2fa/disable`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'user-id': user.id.toString()
+                        }
+                    });
 
-        try {
-            const response = await fetch(`http://localhost:8800/users/${user.id}/2fa/disable`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'user-id': user.id.toString()
+                    const data = await response.json();
+
+                    if (response.ok) {
+                        showAlert('2FA disabled successfully');
+                        setTwoFactorEnabled(false);
+                        if (refreshUser) {
+                            await refreshUser();
+                        }
+                    } else {
+                        showAlert(data.message || 'Failed to disable 2FA');
+                    }
+                } catch (error) {
+                    console.error('Error disabling 2FA:', error);
+                    showAlert('Failed to disable 2FA. Please try again.');
                 }
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                showAlert('2FA disabled successfully');
-                setTwoFactorEnabled(false);
-                if (refreshUser) {
-                    await refreshUser();
-                }
-            } else {
-                showAlert(data.message || 'Failed to disable 2FA');
             }
-        } catch (error) {
-            console.error('Error disabling 2FA:', error);
-            showAlert('Failed to disable 2FA. Please try again.');
-        }
+        );
     };
 
     const handleDeactivateAccount = async () => {

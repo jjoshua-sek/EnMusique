@@ -7,7 +7,7 @@ import './Orders.css';
 
 const Orders = () => {
     const { user, isAuthenticated } = useAuth();
-    const { showAlert } = useAlert();
+    const { showAlert, showConfirmAlert } = useAlert();
     const navigate = useNavigate();
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -68,37 +68,38 @@ const Orders = () => {
     const handleOrderReceived = async () => {
         if (!selectedOrder) return;
 
-        if (!window.confirm('Mark this order as received?')) {
-            return;
-        }
-
-        setUpdatingStatus(true);
-        try {
-            await axios.put(`http://localhost:8800/orders/${selectedOrder.id}/status`, {
-                status: 'delivered'
-            }, {
-                headers: {
-                    'user-id': user?.id
+        showConfirmAlert(
+            'Mark this order as received?',
+            async () => {
+                setUpdatingStatus(true);
+                try {
+                    await axios.put(`http://localhost:8800/orders/${selectedOrder.id}/status`, {
+                        status: 'delivered'
+                    }, {
+                        headers: {
+                            'user-id': user?.id
+                        }
+                    });
+                    
+                    // Update the order in the list
+                    setOrders(prevOrders => 
+                        prevOrders.map(order => 
+                            order.id === selectedOrder.id 
+                                ? { ...order, status: 'delivered' }
+                                : order
+                        )
+                    );
+                    
+                    setSelectedOrder({ ...selectedOrder, status: 'delivered' });
+                    showAlert('Order marked as received!');
+                } catch (err) {
+                    console.error('Error updating order status:', err);
+                    showAlert(err.response?.data?.message || 'Failed to update order status');
+                } finally {
+                    setUpdatingStatus(false);
                 }
-            });
-            
-            // Update the order in the list
-            setOrders(prevOrders => 
-                prevOrders.map(order => 
-                    order.id === selectedOrder.id 
-                        ? { ...order, status: 'delivered' }
-                        : order
-                )
-            );
-            
-            setSelectedOrder({ ...selectedOrder, status: 'delivered' });
-            showAlert('Order marked as received!');
-        } catch (err) {
-            console.error('Error updating order status:', err);
-            showAlert(err.response?.data?.message || 'Failed to update order status');
-        } finally {
-            setUpdatingStatus(false);
-        }
+            }
+        );
     };
 
     if (!isAuthenticated()) {

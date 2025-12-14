@@ -1989,7 +1989,7 @@ app.put("/orders/:orderId/status", (req, res) => {
     }
 
     // Verify the order belongs to the user
-    const verifyQuery = "SELECT user_id, status as current_status FROM orders WHERE id = ?";
+    const verifyQuery = "SELECT user_id, status as current_status, payment_status FROM orders WHERE id = ?";
     db.query(verifyQuery, [orderId], (err, orderData) => {
         if (err) {
             console.error("Database error verifying order:", err);
@@ -2005,32 +2005,139 @@ app.put("/orders/:orderId/status", (req, res) => {
         }
 
         const oldStatus = orderData[0].current_status;
+        const currentPaymentStatus = orderData[0].payment_status || 'pending';
 
-        // Update order status
-        const updateQuery = "UPDATE orders SET status = ? WHERE id = ?";
-        db.query(updateQuery, [status, orderId], (err, updateResult) => {
+        // If status is "delivered" or "received", automatically set payment_status to "paid"
+        let newPaymentStatus = currentPaymentStatus;
+        let shouldUpdatePayment = false;
+        if (status === 'delivered' || status === 'received') {
+            newPaymentStatus = 'paid';
+            shouldUpdatePayment = true;
+        }
+
+        // Update order status and payment status if needed
+        const updateQuery = shouldUpdatePayment
+            ? "UPDATE orders SET status = ?, payment_status = ? WHERE id = ?"
+            : "UPDATE orders SET status = ? WHERE id = ?";
+        
+        const updateValues = shouldUpdatePayment
+            ? [status, newPaymentStatus, orderId]
+            : [status, orderId];
+
+        db.query(updateQuery, updateValues, (err, updateResult) => {
             if (err) {
                 console.error("Database error updating order status:", err);
-                return res.status(500).json({ message: "Failed to update order status", error: err.message });
+                console.error("Update query:", updateQuery);
+                console.error("Update values:", updateValues);
+                return res.status(500).json({ 
+                    message: "Failed to update order status", 
+                    error: err.message,
+                    sqlError: err.sqlMessage || err.message
+                });
             }
 
-            // Log the status change in order_log
+            // Log the status change in order_log (if table exists)
             const logQuery = `
                 INSERT INTO order_log (order_id, user_id, old_status, new_status, changed_by_user_id, notes)
                 VALUES (?, ?, ?, ?, ?, ?)
             `;
-            const notes = status === 'delivered' ? 'Order marked as received by user' : `Status changed to ${status}`;
+            let notes = status === 'delivered' || status === 'received' 
+                ? 'Order marked as received by user. Payment automatically set to paid.' 
+                : `Status changed to ${status}`;
             db.query(logQuery, [orderId, userId, oldStatus, status, userId, notes], (err, logResult) => {
                 if (err) {
                     console.error("Database error logging order status change:", err);
-                    // Don't fail the update if logging fails
+                    console.error("Note: order_log table might not exist or have different structure");
+                    // Don't fail the update if logging fails - order_log table might not exist
                 }
             });
 
             return res.json({ 
                 message: "Order status updated successfully",
                 orderId: orderId,
-                newStatus: status
+                newStatus: status,
+                paymentStatus: shouldUpdatePayment ? newPaymentStatus : currentPaymentStatus,
+                paymentAutoUpdated: shouldUpdatePayment
+            });
+        });
+    });
+});
+
+// Update payment status (admin only, for delivered products)
+app.put("/orders/:orderId/payment-status", checkAdmin, (req, res) => {
+    const orderId = req.params.orderId;
+    const { payment_status } = req.body;
+    const adminUserId = req.headers['user-id'] || req.body.userId;
+
+    if (!payment_status) {
+        return res.status(400).json({ message: "Payment status is required" });
+    }
+
+    if (payment_status !== 'paid' && payment_status !== 'pending') {
+        return res.status(400).json({ message: "Payment status must be either 'paid' or 'pending'" });
+    }
+
+    // Verify the order exists and is delivered
+    const verifyQuery = "SELECT id, user_id, status, payment_status FROM orders WHERE id = ?";
+    db.query(verifyQuery, [orderId], (err, orderData) => {
+        if (err) {
+            console.error("Database error verifying order:", err);
+            return res.status(500).json({ message: "Failed to verify order", error: err.message });
+        }
+
+        if (orderData.length === 0) {
+            return res.status(404).json({ message: "Order not found" });
+        }
+
+        const order = orderData[0];
+        
+        // Only allow updating payment status for delivered products
+        if (order.status !== 'delivered' && order.status !== 'received') {
+            return res.status(400).json({ 
+                message: "Payment status can only be updated for delivered products",
+                currentStatus: order.status
+            });
+        }
+
+        const oldPaymentStatus = order.payment_status;
+
+        // Update payment status
+        const updateQuery = "UPDATE orders SET payment_status = ? WHERE id = ?";
+        db.query(updateQuery, [payment_status, orderId], (err, updateResult) => {
+            if (err) {
+                console.error("Database error updating payment status:", err);
+                return res.status(500).json({ message: "Failed to update payment status", error: err.message });
+            }
+
+            // Log the payment status change in order_log (if table exists)
+            const logQuery = `
+                INSERT INTO order_log (order_id, user_id, old_status, new_status, changed_by_user_id, notes)
+                VALUES (?, ?, ?, ?, ?, ?)
+            `;
+            const notes = `Payment status changed from ${oldPaymentStatus} to ${payment_status} by admin`;
+            db.query(logQuery, [orderId, order.user_id || null, order.status, order.status, adminUserId, notes], (err, logResult) => {
+                if (err) {
+                    console.error("Database error logging payment status change:", err);
+                    // Don't fail the update if logging fails - order_log table might not exist
+                }
+            });
+
+            // Log in audit log
+            logAuditEvent(
+                'payment_status_updated',
+                adminUserId,
+                order.user_id || null,
+                orderId,
+                `Payment status updated for order ${orderId}: ${oldPaymentStatus} → ${payment_status}`,
+                { orderId, oldPaymentStatus, newPaymentStatus: payment_status },
+                req
+            );
+
+            return res.json({ 
+                message: "Payment status updated successfully",
+                orderId: orderId,
+                oldPaymentStatus: oldPaymentStatus,
+                newPaymentStatus: payment_status
             });
         });
     });
