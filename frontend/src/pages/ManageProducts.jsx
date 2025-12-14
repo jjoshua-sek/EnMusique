@@ -144,23 +144,37 @@ const ManageProducts = () => {
             delete updateData.image; // Remove image from data, handle separately
 
             if (productType === 'album') {
-                // If new image is selected, upload it
-                if (formData.image) {
+                // Ensure numeric types for price and stock
+                updateData.price = parseFloat(updateData.price);
+                updateData.stock = parseInt(updateData.stock, 10);
+                
+                // If new image is selected, send as FormData
+                if (formData.image && formData.image instanceof File) {
                     const imageFormData = new FormData();
+                    imageFormData.append('prod_name', updateData.prod_name);
+                    imageFormData.append('prod_description', updateData.prod_description || '');
+                    imageFormData.append('genre', updateData.genre || '');
+                    imageFormData.append('price', updateData.price.toString());
+                    imageFormData.append('songs', updateData.songs || '');
+                    imageFormData.append('stock', updateData.stock.toString());
                     imageFormData.append('image', formData.image);
-                    // Upload new image first
-                    const uploadRes = await axios.post('http://localhost:8800/upload', imageFormData);
-                    updateData.image = uploadRes.data.filename;
+                    
+                    await axios.put(`http://localhost:8800/albums/${productId}`, imageFormData, {
+                        headers: {
+                            'user-id': user?.id,
+                            'Content-Type': 'multipart/form-data'
+                        }
+                    });
                 } else {
-                    // Keep existing image
+                    // Keep existing image - send as JSON with proper types
                     updateData.image = editingProduct.image;
+                    await axios.put(`http://localhost:8800/albums/${productId}`, updateData, {
+                        headers: {
+                            'user-id': user?.id,
+                            'Content-Type': 'application/json'
+                        }
+                    });
                 }
-
-                await axios.put(`http://localhost:8800/albums/${productId}`, updateData, {
-                    headers: {
-                        'user-id': user?.id
-                    }
-                });
                 showAlert('Album updated successfully!');
             } else {
                 // For instruments, send FormData if image is being updated

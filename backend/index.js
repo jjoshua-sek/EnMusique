@@ -279,36 +279,152 @@ app.get("/albums/:id", (req, res) => {
     });
 });
 
-app.put("/albums/:id", (req, res)=>{
-    const albumId = req.params.id;
-    const q = "UPDATE albums SET `prod_name`=?, `prod_description`=?, `genre`=?, `image`=?, `price`=?, `songs`=?, `stock`=? WHERE id = ?";
-    const values = [
-        req.body.prod_name,
-        req.body.prod_description,
-        req.body.genre || null,
-        req.body.image, // For PUT, image might be a URL or filename if not re-uploading
-        req.body.price,
-        req.body.songs,
-        req.body.stock,
-    ];
+// PUT endpoint for updating albums - handles both JSON and FormData
+app.put("/albums/:id", (req, res) => {
+    // Handle file upload if content-type is multipart/form-data
+    const isMultipart = req.headers['content-type'] && req.headers['content-type'].includes('multipart/form-data');
+    
+    const processRequest = (req, res) => {
+        try {
+            const albumId = parseInt(req.params.id, 10);
+            
+            if (isNaN(albumId)) {
+                return res.status(400).json({ message: "Invalid album ID" });
+            }
+            
+            console.log("=== UPDATE ALBUM REQUEST ===");
+            console.log("Album ID:", albumId);
+            console.log("Content-Type:", req.headers['content-type']);
+            console.log("Has file:", !!req.file);
+            console.log("Request body:", req.body);
+            
+            // Get the image - use uploaded file if provided, otherwise use existing from body
+            const imageFilename = req.file ? req.file.filename : (req.body.image || null);
+            
+            // Parse numeric values - handle both string and number inputs
+            let price = null;
+            if (req.body.price !== undefined && req.body.price !== null && req.body.price !== '') {
+                price = parseFloat(req.body.price);
+                if (isNaN(price)) {
+                    return res.status(400).json({ message: "Invalid price value" });
+                }
+            }
+            
+            let stock = null;
+            if (req.body.stock !== undefined && req.body.stock !== null && req.body.stock !== '') {
+                stock = parseInt(req.body.stock, 10);
+                if (isNaN(stock)) {
+                    return res.status(400).json({ message: "Invalid stock value" });
+                }
+            }
+            
+            // Extract and sanitize songs field - handle both array and string formats
+            let songs = req.body.songs;
+            if (songs === undefined || songs === null || songs === '') {
+                songs = null;
+            } else if (Array.isArray(songs)) {
+                // If it's an array, convert to JSON string
+                songs = JSON.stringify(songs);
+            } else if (typeof songs === 'string') {
+                // If it's already a string, check if it's valid JSON
+                try {
+                    // Try to parse it to validate it's JSON
+                    JSON.parse(songs);
+                    // If it parses, it's already valid JSON, keep it as is
+                    songs = songs.trim();
+                } catch (e) {
+                    // If it's not JSON, it might be comma-separated, convert to JSON array
+                    const songsArray = songs.split(',').map(s => s.trim()).filter(s => s !== '');
+                    songs = songsArray.length > 0 ? JSON.stringify(songsArray) : null;
+                }
+            } else {
+                // For any other type, convert to string then to JSON
+                songs = JSON.stringify([String(songs)]);
+            }
+            
+            if (songs === '') {
+                songs = null;
+            }
+            
+            // Extract other fields with proper null handling
+            const prod_name = req.body.prod_name ? String(req.body.prod_name).trim() : null;
+            const prod_description = req.body.prod_description ? String(req.body.prod_description).trim() : null;
+            const genre = req.body.genre ? String(req.body.genre).trim() : null;
+            
+            // Validate required fields
+            if (!prod_name) {
+                return res.status(400).json({ message: "Product name is required" });
+            }
+            
+            const q = "UPDATE albums SET `prod_name`=?, `prod_description`=?, `genre`=?, `image`=?, `price`=?, `songs`=?, `stock`=? WHERE id = ?";
+            const values = [
+                prod_name,
+                prod_description,
+                genre,
+                imageFilename,
+                price,
+                songs,
+                stock,
+                albumId
+            ];
 
-    db.query(q, [...values, albumId], (err, data)=>{
-        if(err) return res.json(err);
-        
-        // Log product update
-        const adminUserId = req.headers['user-id'] || req.body.userId;
-        logAuditEvent(
-            'product_updated',
-            adminUserId,
-            null,
-            albumId,
-            `Product updated: ${req.body.prod_name}`,
-            { productName: req.body.prod_name, price: req.body.price, stock: req.body.stock, genre: req.body.genre },
-            req
-        );
-        
-        return res.json("Item has been updated successfully");
-    })
+            console.log("SQL Query:", q);
+            console.log("Values:", values);
+
+            db.query(q, values, (err, data) => {
+                if(err) {
+                    console.error("=== DATABASE ERROR ===");
+                    console.error("Error:", err);
+                    console.error("SQL Query:", q);
+                    console.error("Values:", values);
+                    console.error("Error code:", err.code);
+                    console.error("Error message:", err.message);
+                    console.error("SQL Message:", err.sqlMessage);
+                    return res.status(500).json({ 
+                        message: "Failed to update album", 
+                        error: err.message,
+                        sqlError: err.sqlMessage 
+                    });
+                }
+                
+                console.log("Update successful. Affected rows:", data.affectedRows);
+                
+                // Log product update
+                const adminUserId = req.headers['user-id'] || req.body.userId;
+                logAuditEvent(
+                    'product_updated',
+                    adminUserId,
+                    null,
+                    albumId,
+                    `Product updated: ${prod_name}`,
+                    { productName: prod_name, price: price, stock: stock, genre: genre },
+                    req
+                );
+                
+                return res.json({ message: "Item has been updated successfully" });
+            });
+        } catch (error) {
+            console.error("Unexpected error in PUT /albums/:id:", error);
+            console.error("Error stack:", error.stack);
+            return res.status(500).json({ 
+                message: "Unexpected error occurred", 
+                error: error.message 
+            });
+        }
+    };
+    
+    // If multipart, use multer, otherwise process directly
+    if (isMultipart) {
+        upload.single('image')(req, res, (err) => {
+            if (err) {
+                console.error("Multer error:", err);
+                return res.status(400).json({ message: "File upload error", error: err.message });
+            }
+            processRequest(req, res);
+        });
+    } else {
+        processRequest(req, res);
+    }
 })
 
 app.delete("/albums/:id", (req, res) => {
