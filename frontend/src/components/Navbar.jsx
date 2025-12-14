@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -9,6 +9,17 @@ const Navbar = () => {
     const { user, logout, isAuthenticated, isAdmin } = useAuth();
     const { cartItems, cartCount } = useCart();
     const [showCartPreview, setShowCartPreview] = useState(false);
+    const [showManagementDropdown, setShowManagementDropdown] = useState(false);
+    const managementDropdownTimeoutRef = useRef(null);
+
+    // Cleanup timeout on unmount
+    useEffect(() => {
+        return () => {
+            if (managementDropdownTimeoutRef.current) {
+                clearTimeout(managementDropdownTimeoutRef.current);
+            }
+        };
+    }, []);
 
     const handleLogout = () => {
         logout();
@@ -100,10 +111,70 @@ const Navbar = () => {
                 ) : (
                     <>
                         {isAdmin() && (
-                            <>
-                                <Link to="/users" className="navbar-link navbar-admin-link">MANAGE USERS</Link>
-                                <Link to="/audit-log" className="navbar-link navbar-admin-link">AUDIT LOG</Link>
-                            </>
+                            <div 
+                                className="management-dropdown-container"
+                                onMouseEnter={() => {
+                                    if (managementDropdownTimeoutRef.current) {
+                                        clearTimeout(managementDropdownTimeoutRef.current);
+                                        managementDropdownTimeoutRef.current = null;
+                                    }
+                                    setShowManagementDropdown(true);
+                                }}
+                                onMouseLeave={() => {
+                                    managementDropdownTimeoutRef.current = setTimeout(() => {
+                                        setShowManagementDropdown(false);
+                                    }, 300); // 300ms delay before closing
+                                }}
+                            >
+                                <button className="navbar-link navbar-admin-link management-dropdown-btn">
+                                    MANAGEMENT
+                                </button>
+                                {showManagementDropdown && (
+                                    <div 
+                                        className="management-dropdown"
+                                        onMouseEnter={() => {
+                                            if (managementDropdownTimeoutRef.current) {
+                                                clearTimeout(managementDropdownTimeoutRef.current);
+                                                managementDropdownTimeoutRef.current = null;
+                                            }
+                                        }}
+                                        onMouseLeave={() => {
+                                            managementDropdownTimeoutRef.current = setTimeout(() => {
+                                                setShowManagementDropdown(false);
+                                            }, 300);
+                                        }}
+                                    >
+                                        <Link 
+                                            to="/users" 
+                                            className="management-dropdown-item"
+                                            onClick={() => setShowManagementDropdown(false)}
+                                        >
+                                            MANAGE USERS
+                                        </Link>
+                                        <Link 
+                                            to="/Add" 
+                                            className="management-dropdown-item"
+                                            onClick={() => setShowManagementDropdown(false)}
+                                        >
+                                            ADD PRODUCTS
+                                        </Link>
+                                        <Link 
+                                            to="/manage-products" 
+                                            className="management-dropdown-item"
+                                            onClick={() => setShowManagementDropdown(false)}
+                                        >
+                                            MANAGE PRODUCTS
+                                        </Link>
+                                        <Link 
+                                            to="/audit-log" 
+                                            className="management-dropdown-item"
+                                            onClick={() => setShowManagementDropdown(false)}
+                                        >
+                                            AUDIT LOG
+                                        </Link>
+                                    </div>
+                                )}
+                            </div>
                         )}
                         <span className={`navbar-link navbar-user-name ${isAdmin() ? 'navbar-user-name-admin' : ''}`}>
                             {user?.username || user?.email}

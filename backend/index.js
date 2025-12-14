@@ -4,6 +4,7 @@ import cors from 'cors'
 import multer from 'multer';
 import path from 'path'; // Import path module
 import { fileURLToPath } from 'url'; // Import fileURLToPath for ES Modules
+import fs from 'fs'; // Import fs for directory creation
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,8 +18,8 @@ const db= mysql.createConnection({
     database:"marketplace"
 })
 
-// Multer storage configuration
-const storage = multer.diskStorage({
+// Multer storage configuration for albums
+const albumStorage = multer.diskStorage({
     destination: (req, file, cb) => {
         cb(null, '../frontend/public/albumCovers'); // Relative path to save images
     },
@@ -27,12 +28,29 @@ const storage = multer.diskStorage({
     }
 });
 
-const upload = multer({ storage: storage });
+// Multer storage configuration for instruments
+const instrumentStorage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        const dir = path.join(__dirname, '../frontend/public/instrumentImages');
+        // Create directory if it doesn't exist
+        if (!fs.existsSync(dir)) {
+            fs.mkdirSync(dir, { recursive: true });
+        }
+        cb(null, dir); // Relative path to save instrument images
+    },
+    filename: (req, file, cb) => {
+        cb(null, Date.now() + path.extname(file.originalname)); // Unique filename
+    }
+});
+
+const upload = multer({ storage: albumStorage });
+const uploadInstrument = multer({ storage: instrumentStorage });
 
 app.use(express.json())
 app.use(cors())
 // Serve uploaded images from the frontend public folder
 app.use('/albumCovers', express.static(path.join(__dirname, '../frontend/public/albumCovers')));
+app.use('/instrumentImages', express.static(path.join(__dirname, '../frontend/public/instrumentImages')));
 
 // Helper function to log audit events
 const logAuditEvent = (actionType, userId, targetUserId, targetId, description, details, req) => {
@@ -122,6 +140,28 @@ app.post("/albums", upload.single('image'), (req, res) => {
             
             return res.status(201).json({ message: "Successfully executed", insertedId: newId, imagePath: req.file ? `/albumCovers/${req.file.filename}` : null });
         });
+    });
+});
+
+// Get instruments by type
+app.get("/instruments", (req, res) => {
+    const { type } = req.query;
+    let q = "SELECT * FROM instruments";
+    const params = [];
+    
+    if (type) {
+        q += " WHERE type = ?";
+        params.push(type);
+    }
+    
+    q += " ORDER BY id ASC";
+    
+    db.query(q, params, (err, data) => {
+        if (err) {
+            console.error("Database error fetching instruments:", err);
+            return res.status(500).json({ message: "Failed to fetch instruments", error: err });
+        }
+        return res.json(data);
     });
 });
 
@@ -339,9 +379,15 @@ app.get("/cart", (req, res) => {
             a.prod_name,
             a.image,
             a.price,
-            a.stock
+            a.stock,
+            i.id as instrument_id,
+            i.name as instrument_name,
+            i.image as instrument_image,
+            i.price as instrument_price,
+            i.stock as instrument_stock
         FROM cart c
-        JOIN albums a ON c.album_id = a.id
+        LEFT JOIN albums a ON c.album_id = a.id
+        LEFT JOIN instruments i ON c.instrument_id = i.id
         WHERE c.user_id = ?
         ORDER BY c.created_at DESC
     `;
@@ -437,6 +483,81 @@ app.post("/cart/add", (req, res) => {
                 // Insert new item
                 const insertQuery = "INSERT INTO cart (user_id, album_id, quantity, price_at_time) VALUES (?, ?, ?, ?)";
                 db.query(insertQuery, [userId, albumId, quantity, price], (err, data) => {
+                    if (err) {
+                        console.error("Database error adding to cart:", err);
+                        return res.status(500).json({ message: "Failed to add to cart", error: err });
+                    }
+                    return res.json({ message: "Item added to cart successfully" });
+                });
+            }
+        });
+    });
+});
+
+// Add instrument to cart
+app.post("/cart/add-instrument", (req, res) => {
+    const { userId, instrumentId, quantity = 1 } = req.body;
+
+    if (!userId || !instrumentId) {
+        return res.status(400).json({ message: "User ID and Instrument ID are required" });
+    }
+
+    // First, get the instrument price and stock
+    const getInstrumentQuery = "SELECT price, stock FROM instruments WHERE id = ?";
+    db.query(getInstrumentQuery, [instrumentId], (err, instrumentData) => {
+        if (err) {
+            console.error("Database error fetching instrument:", err);
+            return res.status(500).json({ message: "Failed to fetch instrument", error: err });
+        }
+
+        if (instrumentData.length === 0) {
+            return res.status(404).json({ message: "Instrument not found" });
+        }
+
+        const price = instrumentData[0].price;
+        const availableStock = instrumentData[0].stock;
+
+            // Check if item already exists in cart (only instruments, not albums)
+            const checkQuery = "SELECT id, quantity FROM cart WHERE user_id = ? AND instrument_id = ? AND album_id IS NULL";
+            db.query(checkQuery, [userId, instrumentId], (err, existingItem) => {
+            if (err) {
+                console.error("Database error checking cart:", err);
+                return res.status(500).json({ message: "Failed to check cart", error: err });
+            }
+
+            let requestedQuantity = quantity;
+            if (existingItem.length > 0) {
+                // If item exists, calculate new total quantity
+                requestedQuantity = existingItem[0].quantity + quantity;
+            }
+
+            // Check if requested quantity exceeds available stock
+            if (requestedQuantity > availableStock) {
+                const availableMessage = existingItem.length > 0 
+                    ? `You already have ${existingItem[0].quantity} in your cart. Only ${availableStock} available in stock.`
+                    : `Only ${availableStock} available in stock.`;
+                return res.status(400).json({ 
+                    message: `Insufficient stock. ${availableMessage}`,
+                    availableStock: availableStock,
+                    requestedQuantity: requestedQuantity
+                });
+            }
+
+            if (existingItem.length > 0) {
+                // Update quantity if item exists
+                const newQuantity = existingItem[0].quantity + quantity;
+                const updateQuery = "UPDATE cart SET quantity = ?, price_at_time = ? WHERE id = ?";
+                db.query(updateQuery, [newQuantity, price, existingItem[0].id], (err, data) => {
+                    if (err) {
+                        console.error("Database error updating cart:", err);
+                        return res.status(500).json({ message: "Failed to update cart", error: err });
+                    }
+                    return res.json({ message: "Cart updated successfully" });
+                });
+            } else {
+                // Insert new item
+                const insertQuery = "INSERT INTO cart (user_id, instrument_id, quantity, price_at_time) VALUES (?, ?, ?, ?)";
+                db.query(insertQuery, [userId, instrumentId, quantity, price], (err, data) => {
                     if (err) {
                         console.error("Database error adding to cart:", err);
                         return res.status(500).json({ message: "Failed to add to cart", error: err });
@@ -636,6 +757,168 @@ app.delete("/users/:id", checkAdmin, (req, res) => {
 
             return res.json({ message: "User deleted successfully" });
         });
+    });
+});
+
+// Add instrument (admin only)
+app.post("/instruments", checkAdmin, uploadInstrument.single('image'), (req, res) => {
+    console.log("Received POST request for /instruments");
+    console.log("Request body:", req.body);
+    console.log("Uploaded file:", req.file);
+
+    const { name, type, description, price, stock } = req.body;
+
+    if (!name || !type || !description || !price || stock === undefined) {
+        return res.status(400).json({ message: "Name, type, description, price, and stock are required" });
+    }
+
+    if (type !== 'guitar' && type !== 'piano') {
+        return res.status(400).json({ message: "Type must be either 'guitar' or 'piano'" });
+    }
+
+    // Get all current IDs to find the next available one
+    const getIdsQuery = "SELECT id FROM instruments ORDER BY id ASC";
+    db.query(getIdsQuery, (err, data) => {
+        if (err) {
+            console.error("Database error on getting IDs:", err);
+            // Check if table doesn't exist
+            if (err.code === 'ER_NO_SUCH_TABLE' || err.code === '42S02') {
+                return res.status(500).json({ 
+                    message: "Instruments table does not exist. Please run the SQL setup script to create it.",
+                    error: err.message 
+                });
+            }
+            return res.status(500).json({ message: "Database error", error: err.message });
+        }
+
+        const ids = data.map(row => row.id);
+        let newId = 1;
+        for (let i = 0; i < ids.length; i++) {
+            if (ids[i] !== newId) {
+                break; // Found a gap
+            }
+            newId++;
+        }
+
+        const insertQuery = "INSERT INTO instruments (`id`, `name`, `type`, `description`, `image`, `price`, `stock`) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        const values = [
+            newId,
+            name,
+            type,
+            description,
+            req.file ? req.file.filename : null,
+            parseFloat(price),
+            parseInt(stock)
+        ];
+
+        db.query(insertQuery, values, (err, data) => {
+            if (err) {
+                console.error("Database error on insert:", err);
+                // Check if table doesn't exist
+                if (err.code === 'ER_NO_SUCH_TABLE' || err.code === '42S02') {
+                    return res.status(500).json({ 
+                        message: "Instruments table does not exist. Please run the SQL setup script to create it.",
+                        error: err.message 
+                    });
+                }
+                return res.status(500).json({ message: "Database error", error: err.message });
+            }
+            console.log("Database insert successful:", data);
+            
+            // Log instrument addition
+            const adminUserId = req.headers['user-id'] || req.body.userId;
+            logAuditEvent(
+                'instrument_added',
+                adminUserId,
+                null,
+                newId,
+                `Instrument added: ${name}`,
+                { instrumentName: name, type, price: parseFloat(price), stock: parseInt(stock) },
+                req
+            );
+            
+            return res.status(201).json({ 
+                message: "Instrument added successfully", 
+                insertedId: newId, 
+                imagePath: req.file ? `/instrumentImages/${req.file.filename}` : null 
+            });
+        });
+    });
+});
+
+// Update instrument (admin only)
+app.put("/instruments/:id", checkAdmin, uploadInstrument.single('image'), (req, res) => {
+    const instrumentId = req.params.id;
+    const { name, type, description, price, stock, image } = req.body;
+
+    if (!name || !type || !description || !price || stock === undefined) {
+        return res.status(400).json({ message: "Name, type, description, price, and stock are required" });
+    }
+
+    if (type !== 'guitar' && type !== 'piano') {
+        return res.status(400).json({ message: "Type must be either 'guitar' or 'piano'" });
+    }
+
+    // Use uploaded file if provided, otherwise use the image from body (existing image)
+    const imageFilename = req.file ? req.file.filename : (image || null);
+
+    const q = "UPDATE instruments SET `name`=?, `type`=?, `description`=?, `image`=?, `price`=?, `stock`=? WHERE id = ?";
+    const values = [
+        name,
+        type,
+        description,
+        imageFilename,
+        parseFloat(price),
+        parseInt(stock),
+        instrumentId
+    ];
+
+    db.query(q, values, (err, data) => {
+        if (err) {
+            console.error("Database error updating instrument:", err);
+            return res.status(500).json({ message: "Database error", error: err });
+        }
+
+        // Log instrument update
+        const adminUserId = req.headers['user-id'] || req.body.userId;
+        logAuditEvent(
+            'product_updated',
+            adminUserId,
+            null,
+            instrumentId,
+            `Instrument updated: ${name}`,
+            { instrumentName: name, type, price: parseFloat(price), stock: parseInt(stock) },
+            req
+        );
+
+        return res.json("Instrument has been updated successfully");
+    });
+});
+
+// Delete instrument (admin only)
+app.delete("/instruments/:id", checkAdmin, (req, res) => {
+    const instrumentId = req.params.id;
+    const q = "DELETE FROM instruments WHERE id = ?";
+
+    db.query(q, [instrumentId], (err, data) => {
+        if (err) {
+            console.error("Database error deleting instrument:", err);
+            return res.status(500).json({ message: "Database error", error: err });
+        }
+        
+        // Log instrument deletion
+        const adminUserId = req.headers['user-id'] || req.body.userId;
+        logAuditEvent(
+            'product_deleted',
+            adminUserId,
+            null,
+            instrumentId,
+            `Instrument deleted: ID ${instrumentId}`,
+            { productId: instrumentId },
+            req
+        );
+        
+        return res.json("Instrument has been deleted successfully.");
     });
 });
 

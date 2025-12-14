@@ -10,6 +10,8 @@ import earfquakeCover from '../assets/images/earfquake.webp';
 import fashionKillaCover from '../assets/images/fashion killa.webp';
 import teenSpiritCover from '../assets/images/smells like teen spirit.webp';
 import ohWellCover from '../assets/images/oh well, oh well.jpg';
+import guitarImage from '../assets/images/eguitarshop.png';
+import pianoImage from '../assets/images/piano.png';
 
 // Import videos
 import obedientVideo from '../assets/videos/bladee & Ecco2k - Obedient.mp4';
@@ -99,6 +101,14 @@ const Shop = () => {
     const [scrollLeft, setScrollLeft] = useState(0);
     const [searchParams, setSearchParams] = useSearchParams();
     const section2Ref = React.useRef(null);
+    const [guitarRevealed, setGuitarRevealed] = useState(false);
+    const [pianoRevealed, setPianoRevealed] = useState(false);
+    const [selectedInstrumentType, setSelectedInstrumentType] = useState(null); // 'guitar' or 'piano'
+    const [instruments, setInstruments] = useState([]);
+    const [loadingInstruments, setLoadingInstruments] = useState(false);
+    const [selectedInstrument, setSelectedInstrument] = useState(null);
+    const [instrumentQuantities, setInstrumentQuantities] = useState({});
+    const [imageZoom, setImageZoom] = useState({ show: false, x: 0, y: 0, previewX: 0, previewY: 0 });
 
     useEffect(() => {
         // Prevent body scrolling
@@ -127,6 +137,34 @@ const Shop = () => {
         };
         fetchAlbums();
     }, []);
+
+    // Fetch instruments when instrument type is selected
+    useEffect(() => {
+        const fetchInstruments = async () => {
+            if (!selectedInstrumentType) {
+                setInstruments([]);
+                return;
+            }
+            try {
+                setLoadingInstruments(true);
+                const response = await fetch(`http://localhost:8800/instruments?type=${selectedInstrumentType}`);
+                const data = await response.json();
+                setInstruments(data);
+                // Initialize quantities
+                const initialQuantities = {};
+                data.forEach(instrument => {
+                    initialQuantities[instrument.id] = 1;
+                });
+                setInstrumentQuantities(initialQuantities);
+            } catch (error) {
+                console.error('Error fetching instruments:', error);
+                setInstruments([]);
+            } finally {
+                setLoadingInstruments(false);
+            }
+        };
+        fetchInstruments();
+    }, [selectedInstrumentType]);
 
     // Handle navigation to specific album from home page
     useEffect(() => {
@@ -324,7 +362,12 @@ const Shop = () => {
                 if (existingCartItem) {
                     const totalQuantity = existingCartItem.quantity + 1;
                     if (totalQuantity > matchingAlbum.stock) {
-                        alert(`You already have ${existingCartItem.quantity} of "${matchingAlbum.prod_name}" in your cart. Only ${matchingAlbum.stock} available in stock.`);
+                        const availableToAdd = matchingAlbum.stock - existingCartItem.quantity;
+                        if (availableToAdd <= 0) {
+                            alert(`You already have ${existingCartItem.quantity} of "${matchingAlbum.prod_name}" in your cart. Only ${matchingAlbum.stock} available in stock.`);
+                        } else {
+                            alert(`You already have ${existingCartItem.quantity} of "${matchingAlbum.prod_name}" in your cart. You can only add ${availableToAdd} more (${matchingAlbum.stock} total available).`);
+                        }
                         return;
                     }
                 }
@@ -352,6 +395,8 @@ const Shop = () => {
                 // Handle stock-related errors from backend
                 if (response.status === 400 && data.message) {
                     alert(data.message);
+                } else if (response.status === 400 && data.availableStock !== undefined) {
+                    alert(`Insufficient stock. ${data.message || `Only ${data.availableStock} available in stock.`}`);
                 } else {
                     alert(data.message || 'Failed to add item to cart');
                 }
@@ -442,6 +487,119 @@ const Shop = () => {
         }
     };
 
+    // Handle instrument type selection
+    const handleInstrumentTypeClick = (type) => {
+        setSelectedInstrumentType(type);
+        // Clear any selected instrument when switching types
+        setSelectedInstrument(null);
+    };
+
+    // Handle instrument quantity change
+    const handleInstrumentQuantityChange = (instrumentId, delta) => {
+        // Find the instrument to check stock
+        const instrument = instruments.find(inst => inst.id === instrumentId);
+        if (!instrument) return;
+
+        setInstrumentQuantities(prev => {
+            const currentQty = prev[instrumentId] || 1;
+            const newQty = Math.max(1, currentQty + delta);
+            
+            // Check if new quantity exceeds stock
+            if (newQty > instrument.stock) {
+                alert(`Only ${instrument.stock} available in stock.`);
+                return prev; // Don't update if exceeds stock
+            }
+            
+            return { ...prev, [instrumentId]: newQty };
+        });
+    };
+
+    // Add instrument to cart
+    const handleInstrumentAddToCart = async (instrument, quantity) => {
+        if (!isAuthenticated()) {
+            alert('Please login to add items to cart');
+            return;
+        }
+
+        // Validate quantity
+        if (!quantity || quantity <= 0) {
+            alert('Please enter a valid quantity');
+            return;
+        }
+
+        // Check stock availability
+        if (instrument.stock <= 0) {
+            alert(`Sorry, "${instrument.name}" is currently out of stock.`);
+            return;
+        }
+
+        // Check if quantity exceeds available stock
+        if (quantity > instrument.stock) {
+            alert(`Only ${instrument.stock} available in stock. Please reduce the quantity.`);
+            return;
+        }
+
+        // Check if item is already in cart and if adding more would exceed stock
+        try {
+            const cartResponse = await fetch(`http://localhost:8800/cart?userId=${user.id}`);
+            if (cartResponse.ok) {
+                const cartItems = await cartResponse.json();
+                const existingCartItem = cartItems.find(item => item.instrument_id === instrument.id);
+                
+                if (existingCartItem) {
+                    const totalQuantity = existingCartItem.quantity + quantity;
+                    if (totalQuantity > instrument.stock) {
+                        const availableToAdd = instrument.stock - existingCartItem.quantity;
+                        if (availableToAdd <= 0) {
+                            alert(`You already have ${existingCartItem.quantity} of "${instrument.name}" in your cart. Only ${instrument.stock} available in stock.`);
+                        } else {
+                            alert(`You already have ${existingCartItem.quantity} of "${instrument.name}" in your cart. You can only add ${availableToAdd} more (${instrument.stock} total available).`);
+                        }
+                        return;
+                    }
+                } else {
+                    // Even if not in cart, double-check quantity doesn't exceed stock
+                    if (quantity > instrument.stock) {
+                        alert(`Only ${instrument.stock} available in stock. Please reduce the quantity.`);
+                        return;
+                    }
+                }
+            }
+
+            // Add to cart
+            const response = await fetch('http://localhost:8800/cart/add-instrument', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    userId: user.id,
+                    instrumentId: instrument.id,
+                    quantity: quantity
+                })
+            });
+
+            const data = await response.json();
+            
+            if (response.ok) {
+                alert(`Added ${quantity} "${instrument.name}" to cart!`);
+                refreshCart();
+            } else {
+                // Handle backend validation errors
+                if (response.status === 400 && data.message) {
+                    alert(data.message);
+                } else if (response.status === 400 && data.availableStock !== undefined) {
+                    alert(`Insufficient stock. ${data.message || `Only ${data.availableStock} available in stock.`}`);
+                } else {
+                    alert(data.message || 'Failed to add item to cart');
+                }
+            }
+        } catch (error) {
+            console.error('Error adding instrument to cart:', error);
+            alert('Failed to add item to cart. Please try again.');
+        }
+    };
+
     // Add album to cart handler
     const handleAlbumAddToCart = async (album) => {
         if (!isAuthenticated()) {
@@ -465,7 +623,18 @@ const Shop = () => {
                 if (existingCartItem) {
                     const totalQuantity = existingCartItem.quantity + 1;
                     if (totalQuantity > album.stock) {
-                        alert(`You already have ${existingCartItem.quantity} of "${album.prod_name}" in your cart. Only ${album.stock} available in stock.`);
+                        const availableToAdd = album.stock - existingCartItem.quantity;
+                        if (availableToAdd <= 0) {
+                            alert(`You already have ${existingCartItem.quantity} of "${album.prod_name}" in your cart. Only ${album.stock} available in stock.`);
+                        } else {
+                            alert(`You already have ${existingCartItem.quantity} of "${album.prod_name}" in your cart. You can only add ${availableToAdd} more (${album.stock} total available).`);
+                        }
+                        return;
+                    }
+                } else {
+                    // Even if not in cart, double-check stock
+                    if (album.stock <= 0) {
+                        alert(`Sorry, "${album.prod_name}" is currently out of stock.`);
                         return;
                     }
                 }
@@ -490,15 +659,18 @@ const Shop = () => {
                 alert(`Added "${album.prod_name}" to cart!`);
                 refreshCart(); // Refresh cart to update count
             } else {
+                // Handle backend validation errors
                 if (response.status === 400 && data.message) {
                     alert(data.message);
+                } else if (response.status === 400 && data.availableStock !== undefined) {
+                    alert(`Insufficient stock. ${data.message || `Only ${data.availableStock} available in stock.`}`);
                 } else {
                     alert(data.message || 'Failed to add item to cart');
                 }
             }
         } catch (error) {
             console.error('Error adding to cart:', error);
-            alert('Failed to add item to cart');
+            alert('Failed to add item to cart. Please try again.');
         }
     };
 
@@ -724,6 +896,9 @@ const Shop = () => {
                                                 alt={album.prod_name}
                                                 className="album-card-image"
                                             />
+                                            <span className="stock-badge">
+                                                {album.stock != null ? `Stock: ${album.stock}` : "Stock: N/A"}
+                                            </span>
                                             <div className="album-card-darken"></div>
                                             <div className="album-card-cart-overlay">
                                                 <div className="cart-icon-wrapper">
@@ -749,12 +924,334 @@ const Shop = () => {
                 </div>
             </section>
 
-            {/* Section 3: Placeholder */}
-            <section className="shop-section section-3">
-                <div className="section-content">
-                    <h2>Section 3</h2>
-                    <p>Content coming soon...</p>
+            {/* Section 3: Instruments */}
+            <section 
+                className={`shop-section section-3 ${
+                    selectedInstrumentType === 'guitar' ? 'guitar-selected' : 
+                    selectedInstrumentType === 'piano' ? 'piano-selected' : ''
+                }`}
+            >
+                {/* Gradient Circles Background */}
+                <div className="gradient-circles-container">
+                    <div 
+                        className="gradient-circle circle-1"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #B7121F80, #B7121F00)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #1a1a2a80, #1a1a2a00)'
+                                : 'radial-gradient(circle, #f5f5f580, #f5f5f500)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-2"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #8B0E1590, #8B0E1500)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #2a2a4a90, #2a2a4a00)'
+                                : 'radial-gradient(circle, #e0e0e090, #e0e0e000)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-3"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #46040a80, #46040a00)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #3a3a5a80, #3a3a5a00)'
+                                : 'radial-gradient(circle, #d0d0d080, #d0d0d000)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-4"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #B7121F70, #B7121F00)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #1a1a2a70, #1a1a2a00)'
+                                : 'radial-gradient(circle, #f5f5f570, #f5f5f500)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-5"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #8B0E1575, #8B0E1500)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #2a2a4a75, #2a2a4a00)'
+                                : 'radial-gradient(circle, #e0e0e075, #e0e0e000)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-6"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #46040a85, #46040a00)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #3a3a5a85, #3a3a5a00)'
+                                : 'radial-gradient(circle, #d0d0d085, #d0d0d000)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-7"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #B7121F65, #B7121F00)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #1a1a2a65, #1a1a2a00)'
+                                : 'radial-gradient(circle, #f5f5f565, #f5f5f500)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-8"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #8B0E1580, #8B0E1500)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #2a2a4a80, #2a2a4a00)'
+                                : 'radial-gradient(circle, #e0e0e080, #e0e0e000)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
                 </div>
+                {/* Guitar Image - Left Side - Always visible */}
+                <div 
+                    className={`guitar-container ${selectedInstrumentType === 'guitar' ? 'active' : ''}`}
+                    onClick={() => {
+                        if (selectedInstrumentType === 'guitar') {
+                            // If already selected, go back
+                            setSelectedInstrumentType(null);
+                            setSelectedInstrument(null);
+                        } else {
+                            // Select guitar
+                            setSelectedInstrumentType('guitar');
+                            handleInstrumentTypeClick('guitar');
+                        }
+                    }}
+                >
+                    <img 
+                        src={guitarImage} 
+                        alt="Guitar" 
+                        className="guitar-image"
+                    />
+                </div>
+                
+                {/* Piano Image - Right Side - Always visible */}
+                <div 
+                    className={`piano-container ${selectedInstrumentType === 'piano' ? 'active' : ''}`}
+                    onClick={() => {
+                        if (selectedInstrumentType === 'piano') {
+                            // If already selected, go back
+                            setSelectedInstrumentType(null);
+                            setSelectedInstrument(null);
+                        } else {
+                            // Select piano
+                            setSelectedInstrumentType('piano');
+                            handleInstrumentTypeClick('piano');
+                        }
+                    }}
+                >
+                    <img 
+                        src={pianoImage} 
+                        alt="Piano" 
+                        className="piano-image"
+                    />
+                </div>
+
+                {selectedInstrumentType && (
+                    <div className="instruments-container">
+                        <h2 className="instruments-title">
+                            {selectedInstrumentType === 'guitar' ? 'GUITARS' : 'PIANOS'}
+                        </h2>
+                        {loadingInstruments ? (
+                            <div className="instruments-loading">
+                                <p>Loading instruments...</p>
+                            </div>
+                        ) : instruments.length === 0 ? (
+                            <div className="no-instruments">
+                                <p>No instruments available.</p>
+                            </div>
+                        ) : (
+                            <div className="instruments-grid">
+                                {instruments.map((instrument) => (
+                                    <div 
+                                        key={instrument.id} 
+                                        className="instrument-card"
+                                        onClick={() => setSelectedInstrument(instrument)}
+                                    >
+                                        <div className="instrument-card-image-container">
+                                            <img
+                                                src={`http://localhost:8800/instrumentImages/${instrument.image}`}
+                                                alt={instrument.name}
+                                                className="instrument-card-image"
+                                            />
+                                            <span className="stock-badge">
+                                                {instrument.stock != null ? `Stock: ${instrument.stock}` : "Stock: N/A"}
+                                            </span>
+                                            {instrument.stock <= 0 && (
+                                                <div className="out-of-stock-badge">Out of Stock</div>
+                                            )}
+                                        </div>
+                                        <div className="instrument-card-details">
+                                            <h3 className="instrument-card-title">{instrument.name}</h3>
+                                            <p className="instrument-card-price">${instrument.price}</p>
+                                            <div className="instrument-quantity-controls">
+                                                <button 
+                                                    className="quantity-btn"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleInstrumentQuantityChange(instrument.id, -1);
+                                                    }}
+                                                >
+                                                    −
+                                                </button>
+                                                <span className="quantity-display">
+                                                    {instrumentQuantities[instrument.id] || 1}
+                                                </span>
+                                                <button 
+                                                    className="quantity-btn"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleInstrumentQuantityChange(instrument.id, 1);
+                                                    }}
+                                                >
+                                                    +
+                                                </button>
+                                            </div>
+                                            <button 
+                                                className="add-to-cart-instrument-btn"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleInstrumentAddToCart(
+                                                        instrument, 
+                                                        instrumentQuantities[instrument.id] || 1
+                                                    );
+                                                }}
+                                                disabled={instrument.stock <= 0}
+                                            >
+                                                Add to Cart
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {/* Instrument Modal/Overlay */}
+                {selectedInstrument && (
+                    <>
+                        <div 
+                            className="instrument-overlay" 
+                            onClick={() => setSelectedInstrument(null)}
+                        />
+                    <div className="instrument-panel">
+                        <button
+                            className="panel-close"
+                            onClick={() => setSelectedInstrument(null)}
+                            aria-label="Close instrument details"
+                        >
+                            ×
+                        </button>
+                        {imageZoom.show && (
+                            <div 
+                                className="image-zoom-preview"
+                                style={{
+                                    backgroundImage: `url(http://localhost:8800/instrumentImages/${selectedInstrument.image})`,
+                                    backgroundPosition: `${imageZoom.x}% ${imageZoom.y}%`
+                                }}
+                            />
+                        )}
+                        <div className="panel-left">
+                            <div className="instrument-image-wrapper">
+                                <div 
+                                    className="instrument-image-zoom-container"
+                                    onMouseEnter={() => setImageZoom({ show: true, x: 50, y: 50 })}
+                                    onMouseLeave={() => setImageZoom({ show: false, x: 0, y: 0 })}
+                                    onMouseMove={(e) => {
+                                        const rect = e.currentTarget.getBoundingClientRect();
+                                        const x = ((e.clientX - rect.left) / rect.width) * 100;
+                                        const y = ((e.clientY - rect.top) / rect.height) * 100;
+                                        setImageZoom({ 
+                                            show: true, 
+                                            x, 
+                                            y
+                                        });
+                                    }}
+                                >
+                                    <img
+                                        className="panel-cover"
+                                        src={`http://localhost:8800/instrumentImages/${selectedInstrument.image}`}
+                                        alt={selectedInstrument.name}
+                                    />
+                                </div>
+                            </div>
+                                <div className="instrument-meta">
+                                    <h3>{selectedInstrument.name}</h3>
+                                    <p className="instrument-price">${selectedInstrument.price}</p>
+                                </div>
+                            </div>
+                            <div className="panel-right">
+                                <h4>Description</h4>
+                                <p className="instrument-description">
+                                    {selectedInstrument.description || "No description available."}
+                                </p>
+                                <div className="panel-actions">
+                                    <div className="instrument-quantity-controls">
+                                        <button 
+                                            className="quantity-btn"
+                                            onClick={() => {
+                                                const currentQty = instrumentQuantities[selectedInstrument.id] || 1;
+                                                if (currentQty > 1) {
+                                                    handleInstrumentQuantityChange(selectedInstrument.id, -1);
+                                                }
+                                            }}
+                                        >
+                                            −
+                                        </button>
+                                        <span className="quantity-display">
+                                            {instrumentQuantities[selectedInstrument.id] || 1}
+                                        </span>
+                                        <button 
+                                            className="quantity-btn"
+                                            onClick={() => {
+                                                const currentQty = instrumentQuantities[selectedInstrument.id] || 1;
+                                                if (currentQty < selectedInstrument.stock) {
+                                                    handleInstrumentQuantityChange(selectedInstrument.id, 1);
+                                                } else {
+                                                    alert(`Only ${selectedInstrument.stock} available in stock.`);
+                                                }
+                                            }}
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                    <button 
+                                        className="buy-button"
+                                        onClick={() => {
+                                            handleInstrumentAddToCart(
+                                                selectedInstrument,
+                                                instrumentQuantities[selectedInstrument.id] || 1
+                                            );
+                                        }}
+                                        disabled={selectedInstrument.stock <= 0}
+                                    >
+                                        {selectedInstrument.stock <= 0 ? 'Out of Stock' : 'Add to Cart'}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </>
+                )}
             </section>
         </div>
     );

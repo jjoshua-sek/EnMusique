@@ -662,7 +662,7 @@
     flex-shrink: 0;
     min-height: 0;
     flex: 1;
-    background-color: rgba(251, 250, 250, 0.3);
+    background-color: rgba(13, 12, 12, 0.556);
     border-radius: 12px;
 }
 
@@ -834,27 +834,610 @@
     line-height: 1.4;
 }
 
-/* Section 3: Placeholder */
+/* Section 3: Instruments */
 .section-3 {
     background-color: #f5f5f5;
+    position: relative;
+    overflow: hidden;
+    transition: background-color 0.6s ease-in-out;
 }
 
-.section-content {
-    text-align: center;
-    padding: 40px;
+/* Gradient Circles Background for Section 3 */
+.section-3 .gradient-circles-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    pointer-events: none;
+    overflow: hidden;
 }
 
-.section-content h2 {
+.section-3 .gradient-circle {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(45px);
+    opacity: 0.85;
+    animation: float 20s ease-in-out infinite;
+}
+
+.section-3 .gradient-circle.circle-1 {
+    width: 450px;
+    height: 450px;
+    top: 5%;
+    left: 3%;
+    animation-delay: 0s;
+}
+
+.section-3 .gradient-circle.circle-2 {
+    width: 400px;
+    height: 400px;
+    top: 45%;
+    left: 8%;
+    animation-delay: -2.5s;
+}
+
+.section-3 .gradient-circle.circle-3 {
+    width: 380px;
+    height: 380px;
+    top: 15%;
+    left: 18%;
+    animation-delay: -5s;
+}
+
+.section-3 .gradient-circle.circle-4 {
+    width: 500px;
+    height: 500px;
+    top: 65%;
+    left: 0%;
+    animation-delay: -7.5s;
+}
+
+.section-3 .gradient-circle.circle-5 {
+    width: 350px;
+    height: 350px;
+    top: 30%;
+    left: 12%;
+    animation-delay: -10s;
+}
+
+.section-3 .gradient-circle.circle-6 {
+    width: 420px;
+    height: 420px;
+    top: 75%;
+    left: 5%;
+    animation-delay: -12.5s;
+}
+
+.section-3 .gradient-circle.circle-7 {
+    width: 320px;
+    height: 320px;
+    top: 55%;
+    left: 22%;
+    animation-delay: -15s;
+}
+
+.section-3 .gradient-circle.circle-8 {
+    width: 480px;
+    height: 480px;
+    top: 85%;
+    left: 15%;
+    animation-delay: -17.5s;
+}
+
+.section-3.guitar-selected {
+    background-color: #2a1a1a;
+}
+
+.section-3.piano-selected {
+    background-color: #1a1a2a;
+}
+
+/* Guitar Container - Left Side */
+.guitar-container {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    transform: translateY(-50%) translateX(-50%);
+    width: 50vw;
+    height: 100%;
+    z-index: 10;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.guitar-container.active {
+    z-index: 15;
+}
+
+.guitar-image {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+    transform: rotate(180deg);
+    transform-origin: center;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+/* Piano Container - Right Side */
+.piano-container {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%) translateX(50%);
+    width: 50vw;
+    height: 100%;
+    z-index: 10;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.piano-container.active {
+    z-index: 15;
+}
+
+.piano-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    transform: rotate(90deg);
+    transform-origin: center;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+/* Section 3 Background Colors */
+.section-3.guitar-selected {
+    background-color: #2a1a1a;
+}
+
+.section-3.piano-selected {
+    background-color: #1a1a2a;
+}
+
+/* Hide inactive instrument when one is selected */
+.section-3.guitar-selected .piano-container {
+    display: none;
+}
+
+.section-3.piano-selected .guitar-container {
+    display: none;
+}
+
+/* Keep images visible but adjust z-index */
+.section-3.guitar-selected .guitar-container,
+.section-3.piano-selected .piano-container {
+    z-index: 15;
+}
+
+/* Instruments Container */
+.instruments-container {
+    width: 100%;
+    height: 100%;
+    padding: 30px 20px;
+    box-sizing: border-box;
+    overflow: hidden;
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    background-color: transparent;
+}
+
+/* Adjust padding when instrument is selected to avoid overlap */
+.section-3.guitar-selected .instruments-container {
+    padding-left: calc(25vw + 20px);
+    padding-right: 20px;
+    background-color: #46040a;
+    z-index: 10;
+}
+
+.section-3.piano-selected .instruments-container {
+    padding-left: 20px;
+    padding-right: calc(25vw + 20px);
+}
+
+.back-button {
+    background-color: rgba(255, 255, 255, 0.2);
+    color: white;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    padding: 12px 24px;
+    border-radius: 8px;
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    font-size: 2.5em;
-    color: #020202;
-    margin-bottom: 20px;
+    font-size: 1.1em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-bottom: 30px;
 }
 
-.section-content p {
+.back-button:hover {
+    background-color: rgba(255, 255, 255, 0.3);
+    border-color: rgba(255, 255, 255, 0.5);
+}
+
+.instruments-title {
+    font-family: 'ThunderBlack', sans-serif;
+    font-size: 3.5em;
+    color: white;
+    margin: 20px 0 20px 0;
+    text-align: center;
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+}
+
+.instruments-loading,
+.no-instruments {
+    text-align: center;
+    padding: 30px 20px;
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     font-size: 1.2em;
-    color: #666;
+    color: rgba(255, 255, 255, 0.8);
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.instruments-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 15px;
+    padding: 10px 0 0 0;
+    flex: 1;
+    overflow: hidden;
+    align-content: start;
+}
+
+.instrument-card {
+    background-color: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    transition: all 0.3s ease;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+}
+
+.instrument-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.instrument-card-image-container {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background-color: #f0f0f0;
+}
+
+.instrument-card-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+}
+
+.instrument-card:hover .instrument-card-image {
+    transform: scale(1.05);
+}
+
+.stock-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.out-of-stock-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background-color: rgba(255, 0, 0, 0.8);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.85em;
+    font-weight: 600;
+    z-index: 2;
+}
+
+.instrument-card-details {
+    padding: 12px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.instrument-card-title {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 1em;
+    font-weight: 600;
+    color: #020202;
+    margin: 0;
+    line-height: 1.3;
+}
+
+.instrument-card-price {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 1.1em;
+    font-weight: 700;
+    color: #37C72C;
+    margin: 0;
+}
+
+.instrument-quantity-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 8px 0;
+}
+
+.quantity-btn {
+    background-color: #37C72C;
+    color: white;
+    border: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-size: 1em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.quantity-btn:hover {
+    background-color: #2da823;
+    transform: scale(1.1);
+}
+
+.quantity-btn:active {
+    transform: scale(0.95);
+}
+
+.quantity-display {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 1em;
+    font-weight: 600;
+    color: #020202;
+    min-width: 24px;
+    text-align: center;
+}
+
+.add-to-cart-instrument-btn {
+    background-color: #37C72C;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 0.9em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-top: auto;
+}
+
+.add-to-cart-instrument-btn:hover:not(:disabled) {
+    background-color: #2da823;
+    transform: translateY(-2px);
+}
+
+.add-to-cart-instrument-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Instrument Modal/Overlay */
+.instrument-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 20;
+    cursor: pointer;
+}
+
+.instrument-panel {
+    position: fixed;
+    left: 50%;
+    top: 60%;
+    transform: translate(-50%, -50%);
+    width: calc(100vw - 60px);
+    max-width: 1200px;
+    max-height: 85vh;
+    background: rgba(255, 255, 255, 0.98);
+    border-radius: 16px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 24px;
+    padding: 24px;
+    z-index: 21;
+    box-sizing: border-box;
+    overflow-y: auto;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    pointer-events: auto;
+}
+
+.instrument-panel .panel-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(0, 0, 0, 0.08);
+    border: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 24px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s ease;
+    z-index: 22;
+}
+
+.instrument-panel .panel-close:hover {
+    background: rgba(0, 0, 0, 0.14);
+}
+
+.instrument-panel .panel-left {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.instrument-image-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 380px;
+    height: 380px;
+}
+
+.instrument-image-zoom-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    cursor: zoom-in;
+    overflow: hidden;
+    border-radius: 12px;
+}
+
+.instrument-panel .panel-cover {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 12px;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.2);
+    transition: opacity 0.3s ease;
+}
+
+.instrument-image-zoom-container:hover .panel-cover {
+    opacity: 0.7;
+}
+
+.image-zoom-preview {
+    position: absolute;
+    width: 400px;
+    height: 400px;
+    background-size: 200%;
+    background-repeat: no-repeat;
+    border-radius: 12px;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
+    border: 3px solid white;
+    pointer-events: none;
+    z-index: 30;
+    display: block;
+    background-color: white;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    margin-left: 0;
+}
+
+.instrument-meta h3 {
+    margin: 0 0 8px 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #020202;
+}
+
+.instrument-price {
+    font-size: 1.3em;
+    font-weight: 700;
+    color: #37C72C;
+    margin: 0;
+}
+
+.instrument-panel .panel-right {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.instrument-panel .panel-right h4 {
+    margin: 0 0 14px 0;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #020202;
+}
+
+.instrument-description {
+    margin: 0;
+    color: #444;
+    line-height: 1.7;
+    font-size: 1rem;
+    max-height: 300px;
+    overflow-y: auto;
+    padding-right: 12px;
+    flex: 1;
+}
+
+.instrument-description::-webkit-scrollbar {
+    width: 6px;
+}
+
+.instrument-description::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.1);
+    border-radius: 3px;
+}
+
+.instrument-description::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 3px;
+}
+
+.instrument-panel .panel-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 15px;
+}
+
+.instrument-panel .buy-button {
+    background-color: #37C72C;
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 1em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.instrument-panel .buy-button:hover:not(:disabled) {
+    background-color: #2da823;
+    transform: translateY(-2px);
+}
+
+.instrument-panel .buy-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 /* Responsive Design */

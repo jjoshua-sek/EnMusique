@@ -367,3 +367,97 @@
 .cart-preview-button:hover {
     background-color: #2da823;
 }
+
+/* Management Dropdown */
+.management-dropdown-container {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+/* Extend hover area to bridge gap */
+.management-dropdown-container::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    height: 10px;
+    background: transparent;
+    z-index: 999;
+}
+
+.management-dropdown-btn {
+    background-color: transparent;
+    color: white;
+    padding: 8px 15px;
+    border-radius: 5px;
+    transition: background-color 0.3s ease;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    border: none;
+    cursor: pointer;
+    font-size: 0.9em;
+}
+
+.management-dropdown-btn:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.management-dropdown {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    background-color: white;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    overflow: hidden;
+    animation: slideDown 0.2s ease-out;
+    min-width: 180px;
+    padding-top: 8px;
+}
+
+/* Add a bridge to connect button and dropdown - extends upward to catch hover */
+.management-dropdown::before {
+    content: '';
+    position: absolute;
+    top: -10px;
+    left: 0;
+    width: 100%;
+    height: 10px;
+    background: transparent;
+    z-index: 1001;
+}
+
+.management-dropdown::before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: 20px;
+    width: 0;
+    height: 0;
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+    border-bottom: 8px solid white;
+    z-index: 1001;
+}
+
+.management-dropdown-item {
+    display: block;
+    padding: 12px 20px;
+    color: #020202;
+    text-decoration: none;
+    font-size: 0.9em;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    transition: background-color 0.2s ease;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.management-dropdown-item:last-child {
+    border-bottom: none;
+}
+
+.management-dropdown-item:hover {
+    background-color: #f8f8f8;
+    color: #37C72C;
+}
