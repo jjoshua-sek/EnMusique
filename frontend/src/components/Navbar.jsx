@@ -83,12 +83,33 @@ const Navbar = () => {
         };
     }, [searchQuery]);
 
-    const handleSearchSubmit = (e) => {
+    const handleSearchInputChange = (e) => {
+        const value = e.target.value;
+        // Only allow letters, numbers, comma, and hyphen
+        const allowedPattern = /^[a-zA-Z0-9,\- ]*$/;
+        if (allowedPattern.test(value)) {
+            setSearchQuery(value);
+        }
+    };
+
+    const handleSearchSubmit = async (e) => {
         e.preventDefault();
         if (searchQuery.trim().length > 0) {
             setShowSuggestions(false);
-            navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
-            setSearchQuery('');
+            // Check if search has results before navigating
+            try {
+                const res = await axios.get(`http://localhost:8800/search?q=${encodeURIComponent(searchQuery.trim())}`);
+                const hasResults = (res.data.albums && res.data.albums.length > 0) || 
+                                  (res.data.instruments && res.data.instruments.length > 0);
+                
+                // Navigate to shop page regardless
+                navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}${!hasResults ? '&noresults=true' : ''}`);
+                setSearchQuery('');
+            } catch (err) {
+                // On error, still navigate but mark as no results
+                navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}&noresults=true`);
+                setSearchQuery('');
+            }
         }
     };
 
@@ -128,7 +149,7 @@ const Navbar = () => {
                         placeholder="Search..." 
                         className="search-input"
                         value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onChange={handleSearchInputChange}
                         onFocus={() => {
                             if (searchSuggestions.length > 0) {
                                 setShowSuggestions(true);

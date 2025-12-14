@@ -104,6 +104,7 @@ const Shop = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const [searchType, setSearchType] = useState(null); // 'album' or 'instrument' or null
     const [searchItemId, setSearchItemId] = useState(null); // For specific instrument/album
+    const [showNoResultsPopup, setShowNoResultsPopup] = useState(false);
     const section2Ref = React.useRef(null);
     const section3Ref = React.useRef(null);
     const [guitarRevealed, setGuitarRevealed] = useState(false);
@@ -568,11 +569,20 @@ const Shop = () => {
         const searchParam = searchParams.get('search');
         const typeParam = searchParams.get('type');
         const idParam = searchParams.get('id');
+        const noResultsParam = searchParams.get('noresults');
         
         if (searchParam) {
             setSearchQuery(searchParam);
             setSearchType(typeParam); // 'album', 'instrument', or null
             setSearchItemId(idParam ? parseInt(idParam) : null);
+            
+            // Check if no results flag is set (only show popup if parameter is 'true', not 'false')
+            if (noResultsParam === 'true') {
+                setShowNoResultsPopup(true);
+            } else if (noResultsParam === 'false') {
+                // Popup was dismissed, don't show it
+                setShowNoResultsPopup(false);
+            }
             
             // If it's an instrument search, fetch the instrument to get its type
             if (typeParam === 'instrument') {
@@ -605,6 +615,7 @@ const Shop = () => {
             setSearchQuery('');
             setSearchType(null);
             setSearchItemId(null);
+            setShowNoResultsPopup(false);
         }
     }, [searchParams]);
 
@@ -615,6 +626,24 @@ const Shop = () => {
         // Check if search results include instruments
         const hasInstrumentResults = filteredInstruments.length > 0;
         const hasAlbumResults = filteredAlbums.length > 0;
+        
+        // Only check for no results if we have a search query
+        // Don't show popup if search query is empty (meaning it was cleared)
+        if (searchQuery.trim().length > 0) {
+            const noResultsParam = searchParams.get('noresults');
+            if (!hasInstrumentResults && !hasAlbumResults && noResultsParam !== 'false') {
+                // Only show if not already dismissed (noresults param would be 'false' or removed)
+                if (noResultsParam === 'true' || noResultsParam === null) {
+                    setShowNoResultsPopup(true);
+                }
+            } else if (hasInstrumentResults || hasAlbumResults) {
+                // If results are found, hide popup
+                setShowNoResultsPopup(false);
+            }
+        } else {
+            // If search query is empty, hide popup
+            setShowNoResultsPopup(false);
+        }
         
         // Wait for data to load, then scroll to appropriate section
         setTimeout(() => {
@@ -849,6 +878,30 @@ const Shop = () => {
 
     return (
         <div className="shop-container">
+            {/* No Results Popup */}
+            {showNoResultsPopup && (
+                <div className="no-results-overlay" onClick={() => {
+                    // Clear all search parameters from URL first, then close popup
+                    setSearchParams({}, { replace: true });
+                    setShowNoResultsPopup(false);
+                    setSearchQuery('');
+                }}>
+                    <div className="no-results-popup" onClick={(e) => e.stopPropagation()}>
+                        <button 
+                            className="no-results-close"
+                            onClick={() => {
+                                // Clear all search parameters from URL first, then close popup
+                                setSearchParams({}, { replace: true });
+                                setShowNoResultsPopup(false);
+                                setSearchQuery('');
+                            }}
+                        >
+                            ×
+                        </button>
+                        <p className="no-results-message">item does not exist :(</p>
+                    </div>
+                </div>
+            )}
             {/* Section 1: Discover Musique */}
             <section 
                 ref={section1Ref}
