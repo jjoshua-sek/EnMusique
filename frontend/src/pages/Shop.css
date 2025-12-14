@@ -147,6 +147,25 @@
     }
 }
 
+@keyframes lavaLamp {
+    0%, 100% {
+        transform: translate(0, 0) scale(1);
+        border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
+    }
+    25% {
+        transform: translate(40px, -20px) scale(1.15);
+        border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%;
+    }
+    50% {
+        transform: translate(-30px, 30px) scale(0.85);
+        border-radius: 50% 50% 50% 50% / 60% 40% 60% 40%;
+    }
+    75% {
+        transform: translate(20px, 40px) scale(1.05);
+        border-radius: 40% 60% 30% 70% / 70% 30% 60% 40%;
+    }
+}
+
 .add-to-cart-btn {
     position: absolute;
     top: 100px;
@@ -849,17 +868,17 @@
     left: 0;
     width: 100%;
     height: 100%;
-    z-index: 1;
+    z-index: 2;
     pointer-events: none;
     overflow: hidden;
 }
 
 .section-3 .gradient-circle {
     position: absolute;
-    border-radius: 50%;
-    filter: blur(45px);
-    opacity: 0.85;
-    animation: float 20s ease-in-out infinite;
+    border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
+    filter: blur(40px);
+    opacity: 1;
+    animation: lavaLamp 15s ease-in-out infinite;
 }
 
 .section-3 .gradient-circle.circle-1 {
@@ -868,6 +887,7 @@
     top: 5%;
     left: 3%;
     animation-delay: 0s;
+    border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
 }
 
 .section-3 .gradient-circle.circle-2 {
@@ -876,6 +896,7 @@
     top: 45%;
     left: 8%;
     animation-delay: -2.5s;
+    border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%;
 }
 
 .section-3 .gradient-circle.circle-3 {
@@ -884,6 +905,7 @@
     top: 15%;
     left: 18%;
     animation-delay: -5s;
+    border-radius: 50% 50% 50% 50% / 60% 40% 60% 40%;
 }
 
 .section-3 .gradient-circle.circle-4 {
@@ -892,6 +914,7 @@
     top: 65%;
     left: 0%;
     animation-delay: -7.5s;
+    border-radius: 40% 60% 30% 70% / 70% 30% 60% 40%;
 }
 
 .section-3 .gradient-circle.circle-5 {
@@ -900,6 +923,7 @@
     top: 30%;
     left: 12%;
     animation-delay: -10s;
+    border-radius: 70% 30% 50% 50% / 40% 60% 40% 60%;
 }
 
 .section-3 .gradient-circle.circle-6 {
@@ -908,6 +932,7 @@
     top: 75%;
     left: 5%;
     animation-delay: -12.5s;
+    border-radius: 50% 50% 60% 40% / 50% 50% 50% 50%;
 }
 
 .section-3 .gradient-circle.circle-7 {
@@ -916,6 +941,7 @@
     top: 55%;
     left: 22%;
     animation-delay: -15s;
+    border-radius: 40% 60% 50% 50% / 60% 40% 60% 40%;
 }
 
 .section-3 .gradient-circle.circle-8 {
@@ -924,6 +950,79 @@
     top: 85%;
     left: 15%;
     animation-delay: -17.5s;
+    border-radius: 60% 40% 70% 30% / 40% 60% 40% 60%;
+}
+
+.section-3 .gradient-circle.circle-9 {
+    width: 520px;
+    height: 520px;
+    top: 10%;
+    right: 5%;
+    animation-delay: -20s;
+    border-radius: 50% 50% 40% 60% / 50% 50% 50% 50%;
+}
+
+.section-3 .gradient-circle.circle-10 {
+    width: 380px;
+    height: 380px;
+    top: 50%;
+    right: 12%;
+    animation-delay: -22.5s;
+    border-radius: 40% 60% 50% 50% / 60% 40% 60% 40%;
+}
+
+.section-3 .gradient-circle.circle-11 {
+    width: 450px;
+    height: 450px;
+    top: 25%;
+    right: 20%;
+    animation-delay: -25s;
+    border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
+}
+
+.section-3 .gradient-circle.circle-12 {
+    width: 400px;
+    height: 400px;
+    top: 70%;
+    right: 8%;
+    animation-delay: -27.5s;
+    border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%;
+}
+
+.section-3 .gradient-circle.circle-13 {
+    width: 480px;
+    height: 480px;
+    top: 40%;
+    right: 15%;
+    animation-delay: -30s;
+    border-radius: 50% 50% 50% 50% / 60% 40% 60% 40%;
+}
+
+.section-3 .gradient-circle.circle-14 {
+    width: 350px;
+    height: 350px;
+    top: 80%;
+    right: 25%;
+    animation-delay: -32.5s;
+    border-radius: 40% 60% 30% 70% / 70% 30% 60% 40%;
+}
+
+.section-3 .gradient-circle.circle-15 {
+    width: 420px;
+    height: 420px;
+    top: 15%;
+    right: 30%;
+    animation-delay: -35s;
+    border-radius: 70% 30% 50% 50% / 40% 60% 40% 60%;
+}
+
+.section-3 .gradient-circle.circle-16 {
+    width: 500px;
+    height: 500px;
+    top: 60%;
+    right: 3%;
+    animation-delay: -37.5s;
+    border-radius: 50% 50% 60% 40% / 50% 50% 50% 50%;
 }
 
 .section-3.guitar-selected {
@@ -1022,7 +1121,7 @@
     box-sizing: border-box;
     overflow: hidden;
     position: relative;
-    z-index: 10;
+    z-index: 3;
     display: flex;
     flex-direction: column;
     background-color: transparent;
@@ -1032,8 +1131,8 @@
 .section-3.guitar-selected .instruments-container {
     padding-left: calc(25vw + 20px);
     padding-right: 20px;
-    background-color: #46040a;
-    z-index: 10;
+    background-color: rgba(70, 4, 10, 0.3);
+    z-index: 5;
 }
 
 .section-3.piano-selected .instruments-container {
@@ -1060,14 +1159,102 @@
     border-color: rgba(255, 255, 255, 0.5);
 }
 
+.instruments-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    margin-top: 40px;
+    flex-shrink: 0;
+    gap: 20px;
+}
+
 .instruments-title {
     font-family: 'ThunderBlack', sans-serif;
     font-size: 3.5em;
     color: white;
-    margin: 20px 0 20px 0;
-    text-align: center;
+    margin: 0;
     letter-spacing: 0.05em;
     flex-shrink: 0;
+}
+
+.instruments-controls {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.price-filter {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    color: white;
+}
+
+.price-filter label {
+    font-weight: 600;
+    font-size: 0.9em;
+}
+
+.price-input {
+    width: 80px;
+    padding: 6px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0.1);
+    color: white;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 0.9em;
+}
+
+.price-input::placeholder {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.price-input:focus {
+    outline: none;
+    border-color: rgba(255, 255, 255, 0.6);
+    background-color: rgba(255, 255, 255, 0.15);
+}
+
+.page-navigation {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.page-nav-btn {
+    background-color: rgba(255, 255, 255, 0.2);
+    color: white;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    padding: 8px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 1.2em;
+    font-weight: bold;
+    transition: all 0.3s ease;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.page-nav-btn:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.3);
+    border-color: rgba(255, 255, 255, 0.5);
+}
+
+.page-nav-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.page-info {
+    color: white;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 0.9em;
+    font-weight: 600;
+    min-width: 100px;
+    text-align: center;
 }
 
 .instruments-loading,
@@ -1102,6 +1289,21 @@
     cursor: pointer;
     display: flex;
     flex-direction: column;
+}
+
+.section-3.guitar-selected .instrument-card,
+.section-3.piano-selected .instrument-card {
+    background-color: #020202;
+}
+
+.section-3.guitar-selected .instrument-card-title,
+.section-3.piano-selected .instrument-card-title {
+    color: #ffffff;
+}
+
+.section-3.guitar-selected .instrument-card-image-container,
+.section-3.piano-selected .instrument-card-image-container {
+    background-color: #1a1a1a;
 }
 
 .instrument-card:hover {

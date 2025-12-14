@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import './Shop.css';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import vinylImage from '../assets/images/pngimg.com - vinyl_PNG65.png';
 import vinylBackground from '../assets/images/vinyl.png';
 import obedientCover from '../assets/images/obedient.webp';
@@ -82,6 +82,7 @@ const videos = [
 const Shop = () => {
     const { user, isAuthenticated } = useAuth();
     const { refreshCart } = useCart();
+    const navigate = useNavigate();
     const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
     const [slideDirection, setSlideDirection] = useState('right');
     const [isVideoLoading, setIsVideoLoading] = useState(true);
@@ -109,6 +110,9 @@ const Shop = () => {
     const [selectedInstrument, setSelectedInstrument] = useState(null);
     const [instrumentQuantities, setInstrumentQuantities] = useState({});
     const [imageZoom, setImageZoom] = useState({ show: false, x: 0, y: 0, previewX: 0, previewY: 0 });
+    const [currentInstrumentPage, setCurrentInstrumentPage] = useState(1);
+    const [minPrice, setMinPrice] = useState('');
+    const [maxPrice, setMaxPrice] = useState('');
 
     useEffect(() => {
         // Prevent body scrolling
@@ -317,7 +321,7 @@ const Shop = () => {
 
     const handleAddToCart = async () => {
         if (!isAuthenticated()) {
-            alert('Please login to add items to cart');
+            navigate('/login');
             return;
         }
 
@@ -492,7 +496,31 @@ const Shop = () => {
         setSelectedInstrumentType(type);
         // Clear any selected instrument when switching types
         setSelectedInstrument(null);
+        // Reset to first page when switching types
+        setCurrentInstrumentPage(1);
+        setMinPrice('');
+        setMaxPrice('');
     };
+
+    // Filter instruments by price range
+    const filteredInstruments = instruments.filter(instrument => {
+        const price = parseFloat(instrument.price);
+        const min = minPrice ? parseFloat(minPrice) : 0;
+        const max = maxPrice ? parseFloat(maxPrice) : Infinity;
+        return price >= min && price <= max;
+    });
+
+    // Pagination
+    const instrumentsPerPage = 4;
+    const totalPages = Math.ceil(filteredInstruments.length / instrumentsPerPage);
+    const startIndex = (currentInstrumentPage - 1) * instrumentsPerPage;
+    const endIndex = startIndex + instrumentsPerPage;
+    const paginatedInstruments = filteredInstruments.slice(startIndex, endIndex);
+
+    // Reset to page 1 when filters change
+    useEffect(() => {
+        setCurrentInstrumentPage(1);
+    }, [minPrice, maxPrice, selectedInstrumentType]);
 
     // Handle instrument quantity change
     const handleInstrumentQuantityChange = (instrumentId, delta) => {
@@ -517,7 +545,7 @@ const Shop = () => {
     // Add instrument to cart
     const handleInstrumentAddToCart = async (instrument, quantity) => {
         if (!isAuthenticated()) {
-            alert('Please login to add items to cart');
+            navigate('/login');
             return;
         }
 
@@ -603,7 +631,7 @@ const Shop = () => {
     // Add album to cart handler
     const handleAlbumAddToCart = async (album) => {
         if (!isAuthenticated()) {
-            alert('Please login to add items to cart');
+            navigate('/login');
             return;
         }
 
@@ -937,10 +965,10 @@ const Shop = () => {
                         className="gradient-circle circle-1"
                         style={{
                             background: selectedInstrumentType === 'guitar' 
-                                ? 'radial-gradient(circle, #B7121F80, #B7121F00)'
+                                ? 'radial-gradient(circle, #B7121FEE, #B7121F00)'
                                 : selectedInstrumentType === 'piano'
-                                ? 'radial-gradient(circle, #1a1a2a80, #1a1a2a00)'
-                                : 'radial-gradient(circle, #f5f5f580, #f5f5f500)',
+                                ? 'radial-gradient(circle, #1a1a2aEE, #1a1a2a00)'
+                                : 'radial-gradient(circle, #f5f5f5EE, #f5f5f500)',
                             transition: 'background 0.5s ease'
                         }}
                     />
@@ -948,10 +976,10 @@ const Shop = () => {
                         className="gradient-circle circle-2"
                         style={{
                             background: selectedInstrumentType === 'guitar' 
-                                ? 'radial-gradient(circle, #8B0E1590, #8B0E1500)'
+                                ? 'radial-gradient(circle, #8B0E15FF, #8B0E1500)'
                                 : selectedInstrumentType === 'piano'
-                                ? 'radial-gradient(circle, #2a2a4a90, #2a2a4a00)'
-                                : 'radial-gradient(circle, #e0e0e090, #e0e0e000)',
+                                ? 'radial-gradient(circle, #2a2a4aFF, #2a2a4a00)'
+                                : 'radial-gradient(circle, #e0e0e0FF, #e0e0e000)',
                             transition: 'background 0.5s ease'
                         }}
                     />
@@ -959,10 +987,10 @@ const Shop = () => {
                         className="gradient-circle circle-3"
                         style={{
                             background: selectedInstrumentType === 'guitar' 
-                                ? 'radial-gradient(circle, #46040a80, #46040a00)'
+                                ? 'radial-gradient(circle, #46040aEE, #46040a00)'
                                 : selectedInstrumentType === 'piano'
-                                ? 'radial-gradient(circle, #3a3a5a80, #3a3a5a00)'
-                                : 'radial-gradient(circle, #d0d0d080, #d0d0d000)',
+                                ? 'radial-gradient(circle, #3a3a5aEE, #3a3a5a00)'
+                                : 'radial-gradient(circle, #d0d0d0EE, #d0d0d000)',
                             transition: 'background 0.5s ease'
                         }}
                     />
@@ -970,10 +998,10 @@ const Shop = () => {
                         className="gradient-circle circle-4"
                         style={{
                             background: selectedInstrumentType === 'guitar' 
-                                ? 'radial-gradient(circle, #B7121F70, #B7121F00)'
+                                ? 'radial-gradient(circle, #B7121FDD, #B7121F00)'
                                 : selectedInstrumentType === 'piano'
-                                ? 'radial-gradient(circle, #1a1a2a70, #1a1a2a00)'
-                                : 'radial-gradient(circle, #f5f5f570, #f5f5f500)',
+                                ? 'radial-gradient(circle, #1a1a2aDD, #1a1a2a00)'
+                                : 'radial-gradient(circle, #f5f5f5DD, #f5f5f500)',
                             transition: 'background 0.5s ease'
                         }}
                     />
@@ -981,10 +1009,10 @@ const Shop = () => {
                         className="gradient-circle circle-5"
                         style={{
                             background: selectedInstrumentType === 'guitar' 
-                                ? 'radial-gradient(circle, #8B0E1575, #8B0E1500)'
+                                ? 'radial-gradient(circle, #8B0E15CC, #8B0E1500)'
                                 : selectedInstrumentType === 'piano'
-                                ? 'radial-gradient(circle, #2a2a4a75, #2a2a4a00)'
-                                : 'radial-gradient(circle, #e0e0e075, #e0e0e000)',
+                                ? 'radial-gradient(circle, #2a2a4aCC, #2a2a4a00)'
+                                : 'radial-gradient(circle, #e0e0e0CC, #e0e0e000)',
                             transition: 'background 0.5s ease'
                         }}
                     />
@@ -992,10 +1020,10 @@ const Shop = () => {
                         className="gradient-circle circle-6"
                         style={{
                             background: selectedInstrumentType === 'guitar' 
-                                ? 'radial-gradient(circle, #46040a85, #46040a00)'
+                                ? 'radial-gradient(circle, #46040aDD, #46040a00)'
                                 : selectedInstrumentType === 'piano'
-                                ? 'radial-gradient(circle, #3a3a5a85, #3a3a5a00)'
-                                : 'radial-gradient(circle, #d0d0d085, #d0d0d000)',
+                                ? 'radial-gradient(circle, #3a3a5aDD, #3a3a5a00)'
+                                : 'radial-gradient(circle, #d0d0d0DD, #d0d0d000)',
                             transition: 'background 0.5s ease'
                         }}
                     />
@@ -1003,10 +1031,10 @@ const Shop = () => {
                         className="gradient-circle circle-7"
                         style={{
                             background: selectedInstrumentType === 'guitar' 
-                                ? 'radial-gradient(circle, #B7121F65, #B7121F00)'
+                                ? 'radial-gradient(circle, #B7121FCC, #B7121F00)'
                                 : selectedInstrumentType === 'piano'
-                                ? 'radial-gradient(circle, #1a1a2a65, #1a1a2a00)'
-                                : 'radial-gradient(circle, #f5f5f565, #f5f5f500)',
+                                ? 'radial-gradient(circle, #1a1a2aCC, #1a1a2a00)'
+                                : 'radial-gradient(circle, #f5f5f5CC, #f5f5f500)',
                             transition: 'background 0.5s ease'
                         }}
                     />
@@ -1014,10 +1042,98 @@ const Shop = () => {
                         className="gradient-circle circle-8"
                         style={{
                             background: selectedInstrumentType === 'guitar' 
-                                ? 'radial-gradient(circle, #8B0E1580, #8B0E1500)'
+                                ? 'radial-gradient(circle, #8B0E15CC, #8B0E1500)'
                                 : selectedInstrumentType === 'piano'
-                                ? 'radial-gradient(circle, #2a2a4a80, #2a2a4a00)'
-                                : 'radial-gradient(circle, #e0e0e080, #e0e0e000)',
+                                ? 'radial-gradient(circle, #2a2a4aCC, #2a2a4a00)'
+                                : 'radial-gradient(circle, #e0e0e0CC, #e0e0e000)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-9"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #B7121FDD, #B7121F00)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #1a1a2aDD, #1a1a2a00)'
+                                : 'radial-gradient(circle, #f5f5f5DD, #f5f5f500)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-10"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #46040aEE, #46040a00)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #3a3a5aEE, #3a3a5a00)'
+                                : 'radial-gradient(circle, #d0d0d0EE, #d0d0d000)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-11"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #8B0E15FF, #8B0E1500)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #2a2a4aFF, #2a2a4a00)'
+                                : 'radial-gradient(circle, #e0e0e0FF, #e0e0e000)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-12"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #B7121FEE, #B7121F00)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #1a1a2aEE, #1a1a2a00)'
+                                : 'radial-gradient(circle, #f5f5f5EE, #f5f5f500)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-13"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #46040aDD, #46040a00)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #3a3a5aDD, #3a3a5a00)'
+                                : 'radial-gradient(circle, #d0d0d0DD, #d0d0d000)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-14"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #8B0E15EE, #8B0E1500)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #2a2a4aEE, #2a2a4a00)'
+                                : 'radial-gradient(circle, #e0e0e0EE, #e0e0e000)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-15"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #B7121FDD, #B7121F00)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #1a1a2aDD, #1a1a2a00)'
+                                : 'radial-gradient(circle, #f5f5f5DD, #f5f5f500)',
+                            transition: 'background 0.5s ease'
+                        }}
+                    />
+                    <div 
+                        className="gradient-circle circle-16"
+                        style={{
+                            background: selectedInstrumentType === 'guitar' 
+                                ? 'radial-gradient(circle, #46040aEE, #46040a00)'
+                                : selectedInstrumentType === 'piano'
+                                ? 'radial-gradient(circle, #3a3a5aEE, #3a3a5a00)'
+                                : 'radial-gradient(circle, #d0d0d0EE, #d0d0d000)',
                             transition: 'background 0.5s ease'
                         }}
                     />
@@ -1068,20 +1184,61 @@ const Shop = () => {
 
                 {selectedInstrumentType && (
                     <div className="instruments-container">
-                        <h2 className="instruments-title">
-                            {selectedInstrumentType === 'guitar' ? 'GUITARS' : 'PIANOS'}
-                        </h2>
+                        <div className="instruments-header">
+                            <h2 className="instruments-title">
+                                {selectedInstrumentType === 'guitar' ? 'GUITARS' : 'PIANOS'}
+                            </h2>
+                            <div className="instruments-controls">
+                                <div className="price-filter">
+                                    <label>Price Range:</label>
+                                    <input
+                                        type="number"
+                                        placeholder="Min"
+                                        value={minPrice}
+                                        onChange={(e) => setMinPrice(e.target.value)}
+                                        className="price-input"
+                                    />
+                                    <span>-</span>
+                                    <input
+                                        type="number"
+                                        placeholder="Max"
+                                        value={maxPrice}
+                                        onChange={(e) => setMaxPrice(e.target.value)}
+                                        className="price-input"
+                                    />
+                                </div>
+                                <div className="page-navigation">
+                                    <button
+                                        className="page-nav-btn"
+                                        onClick={() => setCurrentInstrumentPage(prev => Math.max(1, prev - 1))}
+                                        disabled={currentInstrumentPage === 1}
+                                    >
+                                        ‹
+                                    </button>
+                                    <span className="page-info">
+                                        Page {currentInstrumentPage} of {totalPages || 1}
+                                    </span>
+                                    <button
+                                        className="page-nav-btn"
+                                        onClick={() => setCurrentInstrumentPage(prev => Math.min(totalPages, prev + 1))}
+                                        disabled={currentInstrumentPage >= totalPages}
+                                    >
+                                        ›
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                         {loadingInstruments ? (
                             <div className="instruments-loading">
                                 <p>Loading instruments...</p>
                             </div>
-                        ) : instruments.length === 0 ? (
+                        ) : filteredInstruments.length === 0 ? (
                             <div className="no-instruments">
-                                <p>No instruments available.</p>
+                                <p>No instruments available{minPrice || maxPrice ? ' in this price range' : ''}.</p>
                             </div>
                         ) : (
                             <div className="instruments-grid">
-                                {instruments.map((instrument) => (
+                                {paginatedInstruments.map((instrument) => (
                                     <div 
                                         key={instrument.id} 
                                         className="instrument-card"
