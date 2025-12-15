@@ -1,9 +1,14 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
 import { useNavigate } from 'react-router-dom';
+import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title } from 'chart.js';
+import { Pie, Bar } from 'react-chartjs-2';
 import './AuditLog.css';
+
+// Register Chart.js components
+ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title);
 
 const AuditLog = () => {
     const { user, isAdmin } = useAuth();
@@ -130,10 +135,165 @@ const AuditLog = () => {
             'order_cancelled': 'Order Cancelled',
             'product_added': 'Product Added',
             'product_updated': 'Product Updated',
-            'product_deleted': 'Product Deleted'
+            'product_deleted': 'Product Deleted',
+            'instrument_added': 'Instrument Added',
+            'profile_updated': 'Profile Updated',
+            'account_deactivated': 'Account Deactivated',
+            'payment_status_updated': 'Payment Status Updated'
         };
         return labels[actionType] || actionType;
     };
+
+    // Prepare chart data
+    const chartData = useMemo(() => {
+        if (!stats || stats.length === 0) return null;
+
+        const labels = stats.map(stat => getActionTypeLabel(stat.action_type));
+        const counts = stats.map(stat => stat.count);
+        const total = counts.reduce((sum, count) => sum + count, 0);
+
+        // Color palette for charts
+        const colors = [
+            '#4CAF50', // Green
+            '#2196F3', // Blue
+            '#FF9800', // Orange
+            '#9C27B0', // Purple
+            '#f44336', // Red
+            '#00BCD4', // Cyan
+            '#E91E63', // Pink
+            '#607D8B', // Blue Grey
+            '#FFC107', // Amber
+            '#795548', // Brown
+            '#3F51B5', // Indigo
+            '#009688', // Teal
+            '#FF5722', // Deep Orange
+            '#8BC34A'  // Light Green
+        ];
+
+        return {
+            labels,
+            datasets: [{
+                label: 'Number of Actions',
+                data: counts,
+                backgroundColor: colors.slice(0, labels.length),
+                borderColor: colors.slice(0, labels.length).map(color => color + 'DD'),
+                borderWidth: 2
+            }],
+            total
+        };
+    }, [stats]);
+
+    // Pie chart options
+    const pieChartOptions = useMemo(() => ({
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'right',
+                labels: {
+                    padding: 15,
+                    font: {
+                        size: 12,
+                        family: '"Helvetica Neue", Helvetica, Arial, sans-serif'
+                    },
+                    generateLabels: (chart) => {
+                        const data = chart.data;
+                        if (data.labels.length && data.datasets.length && chartData) {
+                            return data.labels.map((label, i) => {
+                                const value = data.datasets[0].data[i];
+                                const total = chartData.total;
+                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                return {
+                                    text: `${label} (${value} - ${percentage}%)`,
+                                    fillStyle: data.datasets[0].backgroundColor[i],
+                                    strokeStyle: data.datasets[0].borderColor[i],
+                                    lineWidth: data.datasets[0].borderWidth,
+                                    hidden: false,
+                                    index: i
+                                };
+                            });
+                        }
+                        return [];
+                    }
+                }
+            },
+            tooltip: {
+                callbacks: {
+                    label: (context) => {
+                        const label = context.label || '';
+                        const value = context.parsed || 0;
+                        if (chartData && chartData.total > 0) {
+                            const percentage = ((value / chartData.total) * 100).toFixed(1);
+                            return `${label}: ${value} (${percentage}%)`;
+                        }
+                        return `${label}: ${value}`;
+                    }
+                }
+            }
+        }
+    }), [chartData]);
+
+    // Bar chart options
+    const barChartOptions = useMemo(() => ({
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                display: false
+            },
+            title: {
+                display: true,
+                text: 'Action Types Distribution',
+                font: {
+                    size: 16,
+                    family: '"Helvetica Neue", Helvetica, Arial, sans-serif'
+                },
+                padding: {
+                    top: 10,
+                    bottom: 20
+                }
+            },
+            tooltip: {
+                callbacks: {
+                    label: (context) => {
+                        const value = context.parsed.y || 0;
+                        if (chartData && chartData.total > 0) {
+                            const percentage = ((value / chartData.total) * 100).toFixed(1);
+                            return `Count: ${value} (${percentage}%)`;
+                        }
+                        return `Count: ${value}`;
+                    }
+                }
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    stepSize: 1,
+                    font: {
+                        family: '"Helvetica Neue", Helvetica, Arial, sans-serif'
+                    }
+                },
+                grid: {
+                    color: 'rgba(0, 0, 0, 0.1)'
+                }
+            },
+            x: {
+                ticks: {
+                    font: {
+                        family: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                        size: 11
+                    },
+                    maxRotation: 45,
+                    minRotation: 45
+                },
+                grid: {
+                    display: false
+                }
+            }
+        }
+    }), [chartData]);
 
     if (!isAdmin()) {
         return null;
@@ -152,6 +312,8 @@ const AuditLog = () => {
             {stats.length > 0 && (
                 <div className="audit-stats">
                     <h2>Statistics</h2>
+                    
+                    {/* Summary Cards */}
                     <div className="stats-grid">
                         {stats.map((stat) => (
                             <div key={stat.action_type} className="stat-item">
@@ -160,6 +322,45 @@ const AuditLog = () => {
                             </div>
                         ))}
                     </div>
+
+                    {/* Charts Section */}
+                    {chartData && (
+                        <div className="charts-container">
+                            <div className="chart-wrapper">
+                                <h3>Action Types Distribution (Pie Chart)</h3>
+                                <div className="pie-chart-container">
+                                    <Pie data={chartData} options={pieChartOptions} />
+                                </div>
+                            </div>
+                            
+                            <div className="chart-wrapper">
+                                <h3>Action Types Comparison (Bar Chart)</h3>
+                                <div className="bar-chart-container">
+                                    <Bar data={chartData} options={barChartOptions} />
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Total Summary */}
+                    {chartData && (
+                        <div className="stats-summary">
+                            <div className="summary-card">
+                                <span className="summary-label">Total Actions</span>
+                                <span className="summary-value">{chartData.total}</span>
+                            </div>
+                            <div className="summary-card">
+                                <span className="summary-label">Action Types</span>
+                                <span className="summary-value">{stats.length}</span>
+                            </div>
+                            <div className="summary-card">
+                                <span className="summary-label">Most Common</span>
+                                <span className="summary-value">
+                                    {stats.length > 0 ? getActionTypeLabel(stats[0].action_type) : 'N/A'}
+                                </span>
+                            </div>
+                        </div>
+                    )}
                 </div>
             )}
 
