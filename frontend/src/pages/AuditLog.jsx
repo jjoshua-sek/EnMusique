@@ -19,6 +19,9 @@ const AuditLog = () => {
     const [orders, setOrders] = useState([]);
     const [ordersLoading, setOrdersLoading] = useState(true);
     const [stats, setStats] = useState([]);
+    const [salesStats, setSalesStats] = useState(null);
+    const [salesLoading, setSalesLoading] = useState(true);
+    const [updatingOrderStatus, setUpdatingOrderStatus] = useState({});
     const [filters, setFilters] = useState({
         actionType: '',
         userId: '',
@@ -75,6 +78,26 @@ const AuditLog = () => {
         }
     }, [user?.id]);
 
+    const fetchSalesStats = useCallback(async () => {
+        try {
+            setSalesLoading(true);
+            const params = new URLSearchParams();
+            if (filters.startDate) params.append('startDate', filters.startDate);
+            if (filters.endDate) params.append('endDate', filters.endDate);
+            
+            const res = await axios.get(`http://localhost:8800/sales/stats?${params.toString()}`, {
+                headers: {
+                    'user-id': user?.id
+                }
+            });
+            setSalesStats(res.data);
+        } catch (err) {
+            console.error('Error fetching sales stats:', err);
+        } finally {
+            setSalesLoading(false);
+        }
+    }, [user?.id, filters.startDate, filters.endDate]);
+
     const fetchOrders = useCallback(async () => {
         try {
             setOrdersLoading(true);
@@ -97,8 +120,9 @@ const AuditLog = () => {
             fetchLogs();
             fetchStats();
             fetchOrders();
+            fetchSalesStats();
         }
-    }, [isAdmin, fetchLogs, fetchStats, fetchOrders]);
+    }, [isAdmin, fetchLogs, fetchStats, fetchOrders, fetchSalesStats]);
 
     const handleFilterChange = (e) => {
         const { name, value } = e.target;
@@ -122,6 +146,36 @@ const AuditLog = () => {
     const formatDate = (dateString) => {
         const date = new Date(dateString);
         return date.toLocaleString();
+    };
+
+    const handleOrderStatusUpdate = async (orderId, newStatus) => {
+        setUpdatingOrderStatus(prev => ({ ...prev, [orderId]: true }));
+        try {
+            await axios.put(`http://localhost:8800/orders/${orderId}/status/admin`, {
+                status: newStatus
+            }, {
+                headers: {
+                    'user-id': user?.id
+                }
+            });
+            
+            // Update the order in the list
+            setOrders(prevOrders => 
+                prevOrders.map(order => 
+                    order.id === orderId 
+                        ? { ...order, status: newStatus }
+                        : order
+                )
+            );
+            
+            showAlert(`Order status updated to ${newStatus} successfully!`);
+            fetchOrders(); // Refresh orders to get updated data
+        } catch (err) {
+            console.error('Error updating order status:', err);
+            showAlert(err.response?.data?.message || 'Failed to update order status');
+        } finally {
+            setUpdatingOrderStatus(prev => ({ ...prev, [orderId]: false }));
+        }
     };
 
     const getActionTypeLabel = (actionType) => {
@@ -364,6 +418,296 @@ const AuditLog = () => {
                 </div>
             )}
 
+            {/* Sales Statistics Section */}
+            {salesStats && salesStats.overall && (
+                <div className="sales-stats">
+                    <h2>Sales Statistics</h2>
+                    
+                    {/* Key Metrics Cards */}
+                    <div className="sales-metrics-grid">
+                        <div className="sales-metric-card revenue">
+                            <div className="metric-icon">💰</div>
+                            <div className="metric-content">
+                                <span className="metric-label">Total Revenue</span>
+                                <span className="metric-value">${salesStats.overall.totalRevenue.toFixed(2)}</span>
+                            </div>
+                        </div>
+                        
+                        <div className="sales-metric-card orders">
+                            <div className="metric-icon">📦</div>
+                            <div className="metric-content">
+                                <span className="metric-label">Total Orders</span>
+                                <span className="metric-value">{salesStats.overall.totalOrders}</span>
+                            </div>
+                        </div>
+                        
+                        <div className="sales-metric-card average">
+                            <div className="metric-icon">📊</div>
+                            <div className="metric-content">
+                                <span className="metric-label">Average Order Value</span>
+                                <span className="metric-value">${salesStats.overall.averageOrderValue.toFixed(2)}</span>
+                            </div>
+                        </div>
+                        
+                        <div className="sales-metric-card paid">
+                            <div className="metric-icon">✅</div>
+                            <div className="metric-content">
+                                <span className="metric-label">Paid Revenue</span>
+                                <span className="metric-value">${salesStats.overall.paidRevenue.toFixed(2)}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Status Breakdown */}
+                    <div className="sales-breakdown">
+                        <div className="breakdown-section">
+                            <h3>Orders by Status</h3>
+                            <div className="breakdown-grid">
+                                <div className="breakdown-item">
+                                    <span className="breakdown-label">Pending</span>
+                                    <span className="breakdown-value">{salesStats.overall.pendingStatus}</span>
+                                </div>
+                                <div className="breakdown-item">
+                                    <span className="breakdown-label">Shipped</span>
+                                    <span className="breakdown-value">{salesStats.overall.shippedStatus}</span>
+                                </div>
+                                <div className="breakdown-item">
+                                    <span className="breakdown-label">Received</span>
+                                    <span className="breakdown-value">{salesStats.overall.receivedStatus}</span>
+                                </div>
+                                <div className="breakdown-item">
+                                    <span className="breakdown-label">Cancelled</span>
+                                    <span className="breakdown-value">{salesStats.overall.cancelledStatus}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="breakdown-section">
+                            <h3>Payment Status</h3>
+                            <div className="breakdown-grid">
+                                <div className="breakdown-item">
+                                    <span className="breakdown-label">Paid Orders</span>
+                                    <span className="breakdown-value">{salesStats.overall.paidOrders}</span>
+                                </div>
+                                <div className="breakdown-item">
+                                    <span className="breakdown-label">Pending Payment</span>
+                                    <span className="breakdown-value">{salesStats.overall.pendingOrders}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Sales Charts */}
+                    {salesStats.byStatus && salesStats.byStatus.length > 0 && (
+                        <div className="sales-charts-container">
+                            <div className="chart-wrapper">
+                                <h3>Revenue by Order Status</h3>
+                                <div className="bar-chart-container">
+                                    <Bar 
+                                        data={{
+                                            labels: salesStats.byStatus.map(s => s.status.charAt(0).toUpperCase() + s.status.slice(1)),
+                                            datasets: [{
+                                                label: 'Revenue ($)',
+                                                data: salesStats.byStatus.map(s => parseFloat(s.revenue) || 0),
+                                                backgroundColor: ['#FF9800', '#2196F3', '#4CAF50', '#f44336'],
+                                                borderColor: ['#FF9800', '#2196F3', '#4CAF50', '#f44336'],
+                                                borderWidth: 2
+                                            }]
+                                        }}
+                                        options={{
+                                            responsive: true,
+                                            maintainAspectRatio: false,
+                                            plugins: {
+                                                legend: { display: false },
+                                                tooltip: {
+                                                    callbacks: {
+                                                        label: (context) => `$${context.parsed.y.toFixed(2)}`
+                                                    }
+                                                }
+                                            },
+                                            scales: {
+                                                y: {
+                                                    beginAtZero: true,
+                                                    ticks: {
+                                                        callback: (value) => `$${value.toFixed(0)}`
+                                                    }
+                                                }
+                                            }
+                                        }}
+                                    />
+                                </div>
+                            </div>
+
+                            {salesStats.byPayment && salesStats.byPayment.length > 0 && (
+                                <div className="chart-wrapper">
+                                    <h3>Revenue by Payment Status</h3>
+                                    <div className="pie-chart-container">
+                                        <Pie 
+                                            data={{
+                                                labels: salesStats.byPayment.map(p => p.payment_status.charAt(0).toUpperCase() + p.payment_status.slice(1)),
+                                                datasets: [{
+                                                    data: salesStats.byPayment.map(p => parseFloat(p.revenue) || 0),
+                                                    backgroundColor: ['#4CAF50', '#FF9800'],
+                                                    borderColor: ['#4CAF50', '#FF9800'],
+                                                    borderWidth: 2
+                                                }]
+                                            }}
+                                            options={{
+                                                responsive: true,
+                                                maintainAspectRatio: false,
+                                                plugins: {
+                                                    legend: { position: 'right' },
+                                                    tooltip: {
+                                                        callbacks: {
+                                                            label: (context) => {
+                                                                const label = context.label || '';
+                                                                const value = context.parsed || 0;
+                                                                const total = salesStats.byPayment.reduce((sum, p) => sum + (parseFloat(p.revenue) || 0), 0);
+                                                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                                                return `${label}: $${value.toFixed(2)} (${percentage}%)`;
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            {salesStats.byDelivery && salesStats.byDelivery.length > 0 && (
+                                <div className="chart-wrapper">
+                                    <h3>Revenue by Delivery Mode</h3>
+                                    <div className="pie-chart-container">
+                                        <Pie 
+                                            data={{
+                                                labels: salesStats.byDelivery.map(d => {
+                                                    const mode = d.delivery_mode;
+                                                    return mode === 'pickup' ? 'In-Store Pickup' : 
+                                                           mode === 'standard' ? 'Standard Delivery' : 
+                                                           mode.charAt(0).toUpperCase() + mode.slice(1);
+                                                }),
+                                                datasets: [{
+                                                    data: salesStats.byDelivery.map(d => parseFloat(d.revenue) || 0),
+                                                    backgroundColor: ['#9C27B0', '#2196F3'],
+                                                    borderColor: ['#9C27B0', '#2196F3'],
+                                                    borderWidth: 2
+                                                }]
+                                            }}
+                                            options={{
+                                                responsive: true,
+                                                maintainAspectRatio: false,
+                                                plugins: {
+                                                    legend: { position: 'right' },
+                                                    tooltip: {
+                                                        callbacks: {
+                                                            label: (context) => {
+                                                                const label = context.label || '';
+                                                                const value = context.parsed || 0;
+                                                                const total = salesStats.byDelivery.reduce((sum, d) => sum + (parseFloat(d.revenue) || 0), 0);
+                                                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                                                return `${label}: $${value.toFixed(2)} (${percentage}%)`;
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Daily Sales Chart */}
+                    {salesStats.dailySales && salesStats.dailySales.length > 0 && (
+                        <div className="chart-wrapper full-width">
+                            <h3>Daily Sales (Last 30 Days)</h3>
+                            <div className="bar-chart-container">
+                                <Bar 
+                                    data={{
+                                        labels: salesStats.dailySales.map(d => new Date(d.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })),
+                                        datasets: [
+                                            {
+                                                label: 'Revenue ($)',
+                                                data: salesStats.dailySales.map(d => parseFloat(d.revenue) || 0),
+                                                backgroundColor: '#2196F3',
+                                                borderColor: '#2196F3',
+                                                borderWidth: 2,
+                                                yAxisID: 'y'
+                                            },
+                                            {
+                                                label: 'Orders',
+                                                data: salesStats.dailySales.map(d => parseInt(d.orders) || 0),
+                                                backgroundColor: '#FF9800',
+                                                borderColor: '#FF9800',
+                                                borderWidth: 2,
+                                                yAxisID: 'y1'
+                                            }
+                                        ]
+                                    }}
+                                    options={{
+                                        responsive: true,
+                                        maintainAspectRatio: false,
+                                        plugins: {
+                                            legend: { display: true },
+                                            tooltip: {
+                                                callbacks: {
+                                                    label: (context) => {
+                                                        if (context.datasetIndex === 0) {
+                                                            return `Revenue: $${context.parsed.y.toFixed(2)}`;
+                                                        }
+                                                        return `Orders: ${context.parsed.y}`;
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        scales: {
+                                            y: {
+                                                type: 'linear',
+                                                display: true,
+                                                position: 'left',
+                                                beginAtZero: true,
+                                                ticks: {
+                                                    callback: (value) => `$${value.toFixed(0)}`
+                                                },
+                                                title: {
+                                                    display: true,
+                                                    text: 'Revenue ($)'
+                                                }
+                                            },
+                                            y1: {
+                                                type: 'linear',
+                                                display: true,
+                                                position: 'right',
+                                                beginAtZero: true,
+                                                ticks: {
+                                                    stepSize: 1
+                                                },
+                                                title: {
+                                                    display: true,
+                                                    text: 'Orders'
+                                                },
+                                                grid: {
+                                                    drawOnChartArea: false
+                                                }
+                                            }
+                                        }
+                                    }}
+                                />
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {salesLoading && (
+                <div className="sales-stats">
+                    <h2>Sales Statistics</h2>
+                    <p>Loading sales data...</p>
+                </div>
+            )}
+
             <div className="audit-filters">
                 <h2>Filters</h2>
                 <div className="filters-grid">
@@ -548,9 +892,47 @@ const AuditLog = () => {
                                                 </span>
                                             </td>
                                             <td>
-                                                <span className={`status-badge status-${order.status}`}>
-                                                    {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-                                                </span>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                    <span className={`status-badge status-${order.status}`}>
+                                                        {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                                                    </span>
+                                                    {order.status === 'pending' && (
+                                                        <select
+                                                            value={order.status}
+                                                            onChange={(e) => handleOrderStatusUpdate(order.id, e.target.value)}
+                                                            disabled={updatingOrderStatus[order.id]}
+                                                            style={{
+                                                                padding: '4px 8px',
+                                                                borderRadius: '4px',
+                                                                border: '1px solid #ddd',
+                                                                fontSize: '0.85rem',
+                                                                cursor: 'pointer'
+                                                            }}
+                                                        >
+                                                            <option value="pending">Pending</option>
+                                                            <option value="shipped">Shipped</option>
+                                                            <option value="cancelled">Cancelled</option>
+                                                        </select>
+                                                    )}
+                                                    {order.status === 'shipped' && (
+                                                        <select
+                                                            value={order.status}
+                                                            onChange={(e) => handleOrderStatusUpdate(order.id, e.target.value)}
+                                                            disabled={updatingOrderStatus[order.id]}
+                                                            style={{
+                                                                padding: '4px 8px',
+                                                                borderRadius: '4px',
+                                                                border: '1px solid #ddd',
+                                                                fontSize: '0.85rem',
+                                                                cursor: 'pointer'
+                                                            }}
+                                                        >
+                                                            <option value="shipped">Shipped</option>
+                                                            <option value="received">Received</option>
+                                                            <option value="cancelled">Cancelled</option>
+                                                        </select>
+                                                    )}
+                                                </div>
                                             </td>
                                             <td>{formatDate(order.created_at)}</td>
                                         </tr>

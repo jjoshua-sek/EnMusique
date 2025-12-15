@@ -26,11 +26,15 @@ const Orders = () => {
     }, [isAuthenticated, navigate, user?.id]);
 
     const fetchOrders = async () => {
+        if (!user?.id) {
+            console.error('User ID not available');
+            return;
+        }
         try {
             setLoading(true);
-            const res = await axios.get(`http://localhost:8800/orders/user/${user?.id}`, {
+            const res = await axios.get(`http://localhost:8800/orders/user/${user.id}`, {
                 headers: {
-                    'user-id': user?.id
+                    'user-id': user.id.toString()
                 }
             });
             setOrders(res.data);
@@ -48,12 +52,16 @@ const Orders = () => {
     };
 
     const handleOrderClick = async (order) => {
+        if (!user?.id) {
+            showAlert('You must be logged in to view order details');
+            return;
+        }
         setSelectedOrder(order);
         setLoadingItems(true);
         try {
             const res = await axios.get(`http://localhost:8800/orders/${order.id}/items`, {
                 headers: {
-                    'user-id': user?.id
+                    'user-id': user.id.toString()
                 }
             });
             setOrderItems(res.data);
@@ -68,16 +76,21 @@ const Orders = () => {
     const handleOrderReceived = async () => {
         if (!selectedOrder) return;
 
+        if (!user?.id) {
+            showAlert('You must be logged in to update order status');
+            return;
+        }
+
         showConfirmAlert(
             'Mark this order as received?',
             async () => {
                 setUpdatingStatus(true);
                 try {
-                    await axios.put(`http://localhost:8800/orders/${selectedOrder.id}/status`, {
-                        status: 'delivered'
+                    const response = await axios.put(`http://localhost:8800/orders/${selectedOrder.id}/status`, {
+                        status: 'received'
                     }, {
                         headers: {
-                            'user-id': user?.id
+                            'user-id': user.id.toString()
                         }
                     });
                     
@@ -85,16 +98,22 @@ const Orders = () => {
                     setOrders(prevOrders => 
                         prevOrders.map(order => 
                             order.id === selectedOrder.id 
-                                ? { ...order, status: 'delivered' }
+                                ? { ...order, status: 'received', payment_status: 'paid' }
                                 : order
                         )
                     );
                     
-                    setSelectedOrder({ ...selectedOrder, status: 'delivered' });
+                    setSelectedOrder({ ...selectedOrder, status: 'received', payment_status: 'paid' });
                     showAlert('Order marked as received!');
                 } catch (err) {
                     console.error('Error updating order status:', err);
-                    showAlert(err.response?.data?.message || 'Failed to update order status');
+                    const errorMessage = err.response?.data?.message || err.message || 'Failed to update order status';
+                    showAlert(errorMessage);
+                    
+                    // If the error is about order not being shipped, show a helpful message
+                    if (err.response?.data?.currentStatus) {
+                        showAlert(`Order must be shipped first. Current status: ${err.response.data.currentStatus}`);
+                    }
                 } finally {
                     setUpdatingStatus(false);
                 }
@@ -262,15 +281,34 @@ const Orders = () => {
                             <span className="preview-total-value">${parseFloat(selectedOrder.total_amount).toFixed(2)}</span>
                         </div>
 
-                            {selectedOrder.status !== 'delivered' && (
+                            {selectedOrder.status === 'shipped' && (
                                 <div className="modal-actions">
                                     <button
                                         className="modal-btn primary"
                                         onClick={handleOrderReceived}
-                                        disabled={updatingStatus}
+                                        disabled={updatingStatus || !user?.id}
                                     >
-                                        {updatingStatus ? 'Processing...' : 'Order Received'}
+                                        {updatingStatus ? 'Processing...' : 'Mark as Received'}
                                     </button>
+                                    {!user?.id && (
+                                        <p style={{ color: '#f44336', fontSize: '0.875rem', marginTop: '10px' }}>
+                                            You must be logged in to update order status.
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                            {selectedOrder.status === 'pending' && (
+                                <div className="modal-actions">
+                                    <p style={{ color: '#b9bbbe', fontSize: '0.875rem', textAlign: 'center', width: '100%' }}>
+                                        Your order is pending. It will be shipped soon.
+                                    </p>
+                                </div>
+                            )}
+                            {selectedOrder.status === 'received' && (
+                                <div className="modal-actions">
+                                    <p style={{ color: '#4CAF50', fontSize: '0.875rem', textAlign: 'center', width: '100%' }}>
+                                        ✓ Order has been received and payment is complete.
+                                    </p>
                                 </div>
                             )}
                         </div>

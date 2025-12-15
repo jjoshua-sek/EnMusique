@@ -1905,6 +1905,160 @@ app.get("/audit-logs/stats", checkAdmin, (req, res) => {
     });
 });
 
+// Get sales statistics (admin only)
+app.get("/sales/stats", checkAdmin, (req, res) => {
+    const { startDate, endDate } = req.query;
+    
+    let whereClause = '';
+    const params = [];
+    
+    if (startDate) {
+        whereClause += ' WHERE created_at >= ?';
+        params.push(startDate);
+    }
+    
+    if (endDate) {
+        whereClause += whereClause ? ' AND created_at <= ?' : ' WHERE created_at <= ?';
+        params.push(endDate);
+    }
+    
+    // Get overall sales statistics
+    const salesQuery = `
+        SELECT 
+            COUNT(*) as total_orders,
+            SUM(total_amount) as total_revenue,
+            AVG(total_amount) as average_order_value,
+            COUNT(CASE WHEN payment_status = 'paid' THEN 1 END) as paid_orders,
+            COUNT(CASE WHEN payment_status = 'pending' THEN 1 END) as pending_orders,
+            SUM(CASE WHEN payment_status = 'paid' THEN total_amount ELSE 0 END) as paid_revenue,
+            COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_status,
+            COUNT(CASE WHEN status = 'shipped' THEN 1 END) as shipped_status,
+            COUNT(CASE WHEN status = 'received' THEN 1 END) as received_status,
+            COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_status
+        FROM orders
+        ${whereClause}
+    `;
+    
+    // Get sales by status
+    const statusQuery = `
+        SELECT 
+            status,
+            COUNT(*) as count,
+            SUM(total_amount) as revenue
+        FROM orders
+        ${whereClause}
+        GROUP BY status
+        ORDER BY count DESC
+    `;
+    
+    // Get sales by payment status
+    const paymentQuery = `
+        SELECT 
+            payment_status,
+            COUNT(*) as count,
+            SUM(total_amount) as revenue
+        FROM orders
+        ${whereClause}
+        GROUP BY payment_status
+        ORDER BY count DESC
+    `;
+    
+    // Get sales by delivery mode
+    const deliveryQuery = `
+        SELECT 
+            delivery_mode,
+            COUNT(*) as count,
+            SUM(total_amount) as revenue
+        FROM orders
+        ${whereClause}
+        GROUP BY delivery_mode
+        ORDER BY count DESC
+    `;
+    
+    // Get daily sales (last 30 days)
+    const dailySalesQuery = `
+        SELECT 
+            DATE(created_at) as date,
+            COUNT(*) as orders,
+            SUM(total_amount) as revenue
+        FROM orders
+        WHERE created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        ${whereClause ? 'AND' + whereClause.replace('WHERE', '') : ''}
+        GROUP BY DATE(created_at)
+        ORDER BY date DESC
+    `;
+    
+    db.query(salesQuery, params, (err, salesData) => {
+        if (err) {
+            console.error("Database error fetching sales stats:", err);
+            if (err.code === 'ER_NO_SUCH_TABLE' || err.code === '42S02') {
+                return res.json({
+                    overall: null,
+                    byStatus: [],
+                    byPayment: [],
+                    byDelivery: [],
+                    dailySales: []
+                });
+            }
+            return res.status(500).json({ message: "Failed to fetch sales statistics", error: err.message });
+        }
+        
+        const overall = salesData[0] || {};
+        
+        // Fetch status breakdown
+        db.query(statusQuery, params, (err, statusData) => {
+            if (err) {
+                console.error("Database error fetching status stats:", err);
+                statusData = [];
+            }
+            
+            // Fetch payment breakdown
+            db.query(paymentQuery, params, (err, paymentData) => {
+                if (err) {
+                    console.error("Database error fetching payment stats:", err);
+                    paymentData = [];
+                }
+                
+                // Fetch delivery breakdown
+                db.query(deliveryQuery, params, (err, deliveryData) => {
+                    if (err) {
+                        console.error("Database error fetching delivery stats:", err);
+                        deliveryData = [];
+                    }
+                    
+                    // Fetch daily sales
+                    const dailyParams = params.filter(p => !p.includes('DATE_SUB'));
+                    db.query(dailySalesQuery, dailyParams, (err, dailyData) => {
+                        if (err) {
+                            console.error("Database error fetching daily sales:", err);
+                            dailyData = [];
+                        }
+                        
+                        return res.json({
+                            overall: {
+                                totalOrders: parseInt(overall.total_orders) || 0,
+                                totalRevenue: parseFloat(overall.total_revenue) || 0,
+                                averageOrderValue: parseFloat(overall.average_order_value) || 0,
+                                paidOrders: parseInt(overall.paid_orders) || 0,
+                                pendingOrders: parseInt(overall.pending_orders) || 0,
+                                paidRevenue: parseFloat(overall.paid_revenue) || 0,
+                                pendingStatus: parseInt(overall.pending_status) || 0,
+                                shippedStatus: parseInt(overall.shipped_status) || 0,
+                                receivedStatus: parseInt(overall.received_status) || 0,
+                                cancelledStatus: parseInt(overall.cancelled_status) || 0
+                            },
+                            byStatus: statusData || [],
+                            byPayment: paymentData || [],
+                            byDelivery: deliveryData || [],
+                            dailySales: dailyData || []
+                        });
+                    });
+                });
+            });
+        });
+    });
+});
+
 // Get all orders (admin only)
 app.get("/orders", checkAdmin, (req, res) => {
     const q = `
@@ -2090,18 +2244,35 @@ app.get("/orders/:orderId/items", (req, res) => {
     });
 });
 
-// Update order status (mark as received)
+// Update order status (users can only mark as received from shipped status)
 app.put("/orders/:orderId/status", (req, res) => {
-    const orderId = req.params.orderId;
+    const orderId = parseInt(req.params.orderId, 10);
     const { status } = req.body;
-    const userId = req.headers['user-id'];
+    const userId = req.headers['user-id'] || req.body.userId;
+
+    console.log("=== UPDATE ORDER STATUS REQUEST ===");
+    console.log("Order ID:", orderId);
+    console.log("Status:", status);
+    console.log("User ID from header:", req.headers['user-id']);
+    console.log("User ID from body:", req.body.userId);
+    console.log("Final User ID:", userId);
 
     if (!userId) {
-        return res.status(401).json({ message: "User ID is required" });
+        console.error("No user ID provided");
+        return res.status(401).json({ message: "User ID is required. Please make sure you are logged in." });
+    }
+
+    if (isNaN(orderId)) {
+        return res.status(400).json({ message: "Invalid order ID" });
     }
 
     if (!status) {
         return res.status(400).json({ message: "Status is required" });
+    }
+
+    // Users can only mark orders as 'received'
+    if (status !== 'received') {
+        return res.status(400).json({ message: "Users can only mark orders as 'received'" });
     }
 
     // Verify the order belongs to the user
@@ -2116,17 +2287,137 @@ app.put("/orders/:orderId/status", (req, res) => {
             return res.status(404).json({ message: "Order not found" });
         }
 
-        if (parseInt(orderData[0].user_id) !== parseInt(userId)) {
+        const orderUserId = parseInt(orderData[0].user_id);
+        const requestUserId = parseInt(userId);
+
+        console.log("Order user ID:", orderUserId);
+        console.log("Request user ID:", requestUserId);
+        console.log("Match:", orderUserId === requestUserId);
+
+        if (orderUserId !== requestUserId) {
             return res.status(403).json({ message: "Access denied. You can only update your own orders." });
         }
 
         const oldStatus = orderData[0].current_status;
         const currentPaymentStatus = orderData[0].payment_status || 'pending';
 
-        // If status is "delivered" or "received", automatically set payment_status to "paid"
+        console.log("Current order status:", oldStatus);
+
+        // Users can only mark orders as received if they are in 'shipped' status
+        if (oldStatus !== 'shipped') {
+            return res.status(400).json({ 
+                message: `Order must be shipped before it can be marked as received. Current status: ${oldStatus}`,
+                currentStatus: oldStatus
+            });
+        }
+
+        // When status is "received", automatically set payment_status to "paid"
+        const newPaymentStatus = 'paid';
+
+        // Update order status and payment status
+        const updateQuery = "UPDATE orders SET status = ?, payment_status = ? WHERE id = ?";
+        const updateValues = [status, newPaymentStatus, orderId];
+
+        console.log("Updating order with query:", updateQuery);
+        console.log("Values:", updateValues);
+
+        db.query(updateQuery, updateValues, (err, updateResult) => {
+            if (err) {
+                console.error("Database error updating order status:", err);
+                console.error("SQL Error:", err.sqlMessage);
+                
+                // Check if error is due to invalid status value
+                if (err.code === 'WARN_DATA_TRUNCATED' || err.errno === 1265 || err.sqlMessage?.includes('Data truncated')) {
+                    return res.status(500).json({ 
+                        message: "Database schema error: The 'status' column does not support 'received' value. Please run the UPDATE_ORDERS_STATUS.sql migration script to update the database schema.",
+                        error: err.message,
+                        sqlError: err.sqlMessage || err.message,
+                        fix: "Run: ALTER TABLE orders MODIFY COLUMN status ENUM('pending', 'shipped', 'received', 'cancelled', 'delivered') DEFAULT 'pending';"
+                    });
+                }
+                
+                return res.status(500).json({ 
+                    message: "Failed to update order status", 
+                    error: err.message,
+                    sqlError: err.sqlMessage || err.message
+                });
+            }
+
+            console.log("Update successful. Affected rows:", updateResult.affectedRows);
+
+            // Log the status change in order_log (if table exists)
+            const logQuery = `
+                INSERT INTO order_log (order_id, user_id, old_status, new_status, changed_by_user_id, notes)
+                VALUES (?, ?, ?, ?, ?, ?)
+            `;
+            const notes = 'Order marked as received by user. Payment automatically set to paid.';
+            db.query(logQuery, [orderId, userId, oldStatus, status, userId, notes], (err, logResult) => {
+                if (err) {
+                    console.error("Database error logging order status change:", err);
+                    // Don't fail the update if logging fails - order_log table might not exist
+                }
+            });
+
+            // Log in audit log
+            logAuditEvent(
+                'order_status_updated',
+                userId,
+                userId,
+                orderId,
+                `Order ${orderId} marked as received by user`,
+                { orderId, oldStatus, newStatus: status },
+                req
+            );
+
+            return res.json({ 
+                message: "Order marked as received successfully",
+                orderId: orderId,
+                newStatus: status,
+                paymentStatus: newPaymentStatus,
+                paymentAutoUpdated: true
+            });
+        });
+    });
+});
+
+// Admin endpoint to update order status (can set to shipped)
+app.put("/orders/:orderId/status/admin", checkAdmin, (req, res) => {
+    const orderId = req.params.orderId;
+    const { status } = req.body;
+    const adminUserId = req.headers['user-id'] || req.body.userId;
+
+    if (!status) {
+        return res.status(400).json({ message: "Status is required" });
+    }
+
+    // Admin can set status to: pending, shipped, received, cancelled
+    const validStatuses = ['pending', 'shipped', 'received', 'cancelled'];
+    if (!validStatuses.includes(status)) {
+        return res.status(400).json({ 
+            message: `Invalid status. Valid statuses are: ${validStatuses.join(', ')}` 
+        });
+    }
+
+    // Verify the order exists
+    const verifyQuery = "SELECT id, user_id, status as current_status, payment_status FROM orders WHERE id = ?";
+    db.query(verifyQuery, [orderId], (err, orderData) => {
+        if (err) {
+            console.error("Database error verifying order:", err);
+            return res.status(500).json({ message: "Failed to verify order", error: err.message });
+        }
+
+        if (orderData.length === 0) {
+            return res.status(404).json({ message: "Order not found" });
+        }
+
+        const order = orderData[0];
+        const oldStatus = order.current_status;
+        const currentPaymentStatus = order.payment_status || 'pending';
+
+        // If status is "received", automatically set payment_status to "paid"
         let newPaymentStatus = currentPaymentStatus;
         let shouldUpdatePayment = false;
-        if (status === 'delivered' || status === 'received') {
+        if (status === 'received') {
             newPaymentStatus = 'paid';
             shouldUpdatePayment = true;
         }
@@ -2143,12 +2434,9 @@ app.put("/orders/:orderId/status", (req, res) => {
         db.query(updateQuery, updateValues, (err, updateResult) => {
             if (err) {
                 console.error("Database error updating order status:", err);
-                console.error("Update query:", updateQuery);
-                console.error("Update values:", updateValues);
                 return res.status(500).json({ 
                     message: "Failed to update order status", 
-                    error: err.message,
-                    sqlError: err.sqlMessage || err.message
+                    error: err.message
                 });
             }
 
@@ -2157,16 +2445,24 @@ app.put("/orders/:orderId/status", (req, res) => {
                 INSERT INTO order_log (order_id, user_id, old_status, new_status, changed_by_user_id, notes)
                 VALUES (?, ?, ?, ?, ?, ?)
             `;
-            let notes = status === 'delivered' || status === 'received' 
-                ? 'Order marked as received by user. Payment automatically set to paid.' 
-                : `Status changed to ${status}`;
-            db.query(logQuery, [orderId, userId, oldStatus, status, userId, notes], (err, logResult) => {
+            const notes = `Status changed from ${oldStatus} to ${status} by admin`;
+            db.query(logQuery, [orderId, order.user_id || null, oldStatus, status, adminUserId, notes], (err, logResult) => {
                 if (err) {
                     console.error("Database error logging order status change:", err);
-                    console.error("Note: order_log table might not exist or have different structure");
-                    // Don't fail the update if logging fails - order_log table might not exist
+                    // Don't fail the update if logging fails
                 }
             });
+
+            // Log in audit log
+            logAuditEvent(
+                'order_status_updated',
+                adminUserId,
+                order.user_id || null,
+                orderId,
+                `Order ${orderId} status changed from ${oldStatus} to ${status} by admin`,
+                { orderId, oldStatus, newStatus: status },
+                req
+            );
 
             return res.json({ 
                 message: "Order status updated successfully",
